@@ -1,10 +1,11 @@
 # Compose 初始化 Context 能力风险与修复方案（重构后）
 
 > 分析基线：`ce1636abe6d38217d38802b87fbec00bdc63af9a`
-> 对照修复：`0bbb3d39840347ace1011ec87ad6fbea5ba75057`
-> 日期：2026-12-16
+> 对照修复：`d8002b49a19359341a0a848f7c77f4e7a7846425`（`fix/keyboard-crash-2`）
+> 配套样例：`30dc7d33fbc68325c3ee970cd8ff86e10158c00b`（`develop`）
+> 日期：2026-12-18
 > 范围：`Compose` 页面从 `aboutToAppear()` 到首帧前的宿主初始化、服务创建和 Controller 注册
-> 验证边界：本次能力模型补齐未执行真机验证。
+> 验证边界：仅修复 Context 强转崩溃，不新增 Adapter 等宿主扩展 API；真机验证结果见第 7 章。
 
 **文档结构**
 
@@ -13,8 +14,8 @@
 - 第 3 章：改动前的初始化链路、根因和风险总览；
 - 第 4 章：13 项风险的旧逻辑、修复方案和新旧代码对照；
 - 第 5 章：修复后的完整初始化和生命周期流程；
-- 第 6 章：输入法、UIAbility、UIExtension 实例及扩展机制；
-- 第 7 章：验证边界和仍存在的风险；
+- 第 6 章：输入法、UIAbility、UIExtension 实例走查；
+- 第 7 章：验证结果和仍存在的风险；
 - 第 8 章：最终结论。
 
 **流程图约定**
@@ -56,7 +57,7 @@ flowchart TD
     C --> D["下游直接读取 UIAbilityContext 字段或重新获取 Context"]
     D --> E["初始化崩溃、错误绑定或功能静默失败"]
     E -. "问题暴露后重新设计" .-> F["新架构：入口保留 common.Context"]
-    F --> G["Environment 探测字段、平台契约和 Adapter 声明"]
+    F --> G["Environment 安全探测字段和平台契约"]
     G --> H["生成统一 Capability Snapshot"]
     H --> I["服务按能力执行<br/>不存在的入口提前禁用"]
 
@@ -93,7 +94,7 @@ HostContext 的具体子类型并不固定。
 | `EmbeddableUIAbility` | `EmbeddableUIAbilityContext`，`UIAbilityContext` 的子类 | 因继承而兼容，但没有单独建模 | 按 `UIAbilityContext` 能力处理 |
 | `UIExtensionAbility`、`ShareExtensionAbility`、`ActionExtensionAbility`、`EmbeddedUIExtensionAbility` | `UIExtensionContext` | 未支持，进入旧入口会被错误强转 | 按通用 Context 接入；Share 旧风险已真机验证，最终重构未复验 |
 | `FormEditExtensionAbility` | `FormEditExtensionContext`，`UIExtensionContext` 的子类 | 未支持 | 按扩展 Context 接入，专属能力尚未验证 |
-| `InputMethodExtensionAbility` | `InputMethodExtensionContext` | 未支持，是本次崩溃场景 | 已接入；`inputSession` 由 Adapter 声明 |
+| `InputMethodExtensionAbility` | `InputMethodExtensionContext` | 未支持，是本次崩溃场景 | Context 安全初始化已接入；不扩展输入法专属能力 |
 | `PhotoEditorExtensionAbility` | `PhotoEditorExtensionContext` | 未支持 | Environment 可由 `common.Context` 接收，尚未适配和验证 |
 | `LiveFormExtensionAbility` | `LiveFormExtensionContext` | 未支持 | Environment 可由 `common.Context` 接收，尚未适配和验证 |
 
@@ -249,7 +250,7 @@ Panel 初始化；绕过之后，WindowStage、Density 和 Camera 又会继续�
 - 4.12-4.13 是服务依赖边界和 Context 来源问题。
 
 本章代码均为对应提交的源码摘录：“改动前代码”取自 `ce1636abe6d3`，新架构代码取自
-`0bbb3d398403`。代码块中的注释会标明省略的日志或无关分支；关键判断、参数、调用顺序和失败
+`d8002b49a193`。代码块中的注释会标明省略的日志或无关分支；关键判断、参数、调用顺序和失败
 处理均与源码保持一致。
 
 ### 4.1 R1：入口强转不代表运行时检查
@@ -319,15 +320,14 @@ Fusion 和 Skia 不再通过 `getUIAbilityContext()` 强转宿主，而是把
 `UIContext.getHostContext()` 返回的原始对象作为 `common.Context` 交给
 `ComposeHostEnvironment`。
 
-Environment 在唯一入口完成三件事：
+Environment 在唯一入口完成两件事：
 
 1. 用 `HostContext` 安全读取基础字段，并按真实运行时契约判断平台能力；
-2. 把无法从基础字段推导的宿主能力交给可选 `ComposeHostAdapter` 声明。Adapter 是宿主提供的
-   只读能力声明接口，只说明能力名称和状态，不负责实现系统能力；
-3. 将结果收敛为统一的 Capability Snapshot，ArkTS 服务、Kotlin 业务和 UI 都读取同一份状态。
+2. 将固定的核心能力状态生成统一 Capability Snapshot，ArkTS 服务、Kotlin 业务和 UI 都读取
+   同一份状态。
 
-下游不再判断“当前是不是 UIAbility/IME/Share”，而是判断“当前有没有这项能力”。这样新增 Context
-类型时，核心初始化链路不需要增加类型分支。
+当前版本不增加对外声明特殊能力的公共 Adapter 接口。输入法自己的 `InputClient` 仍由 IMEKit
+和样例的 `KeyboardSession` 管理；Compose 只解决初始化阶段的安全问题。
 
 修复后流程：
 
@@ -341,21 +341,14 @@ flowchart TD
     E --> G["createComposeHostEnvironment()"]
     F --> G
     G --> H["HostContext 安全探测<br/>基础字段与平台能力契约"]
-    G --> I["可选 HostAdapter<br/>声明核心能力 / 枚举 extension.*"]
-    H --> J["按真实依赖生成能力状态<br/>supported / degraded / unsupported / pending"]
-    I --> J
-    J --> K["发布统一 Capability Snapshot"]
-    K --> L["ArkTS 服务只查询能力<br/>不再读取类型专属字段"]
-    K --> M["Kotlin 与 UI 读取同一份状态<br/>入口展示与实际调用保持一致"]
-    N["Adapter 推送运行期变化"] --> O{"能力名称合法？"}
-    O -->|"是"| P["校验执行依赖并更新状态"]
-    O -->|"否"| Q["丢弃"]
-    P --> K
+    H --> K["生成固定 8 项能力状态<br/>supported / degraded / unsupported"]
+    K --> N["发布统一 Capability Snapshot"]
+    N --> L["ArkTS 服务只查询能力<br/>不再读取类型专属字段"]
+    N --> M["Kotlin 与 UI 读取同一份状态<br/>入口展示与实际调用保持一致"]
 
     classDef fixed fill:#E8F5E9,stroke:#2E7D32,color:#1B5E20
     classDef danger fill:#FDE2E1,stroke:#C62828,color:#7F1D1D
-    class C,E,G,H,I,J,K,L,M,P fixed
-    class Q danger
+    class C,E,G,H,K,L,M,N fixed
 ```
 
 #### 4.1.4 新旧架构的优缺点
@@ -363,10 +356,10 @@ flowchart TD
 | 对比维度 | 原方案优点 | 原方案缺点 | Environment 优点 | Environment 的限制与代价 |
 | --- | --- | --- | --- | --- |
 | Context 边界 | 只支持单一 UIAbility 时链路短，服务拿到对象即可使用，没有额外抽象层 | `as` 不验证真实类型；多个模块还会重新获取 Context，错误对象会扩散到全部下游 | 入口只保留真实 `common.Context`；基础字段和专属对象统一探测，由 Environment 管理 | 初始化多一层对象；兼容 `getContext()` 回退仍然存在，Context 来源风险没有彻底消失 |
-| 能力判断 | 在能力固定、对象类型明确的 UIAbility 中无需额外判断，代码直接 | 缺失字段往往到具体服务访问时才暴露；无法提前区分不支持、未就绪和调用失败 | 用显式状态和 `reasonCode` 描述能力；按字段和平台契约探测，例如交互式权限可覆盖全部 UI 扩展类型 | 需要维护能力规则；探测结果只证明调用前提满足，系统仍要做最终校验；Adapter 声明错误也会误导能力状态 |
+| 能力判断 | 在能力固定、对象类型明确的 UIAbility 中无需额外判断，代码直接 | 缺失字段往往到具体服务访问时才暴露；无法提前区分不支持、就绪和调用失败 | 用显式状态和 `reasonCode` 描述能力；按字段和平台契约探测，例如交互式权限可覆盖全部 UI 扩展类型 | 需要维护能力规则；探测结果只证明调用前提满足，系统仍要做最终校验 |
 | 服务依赖 | 服务直接调用 Context API，样板代码少，调试路径直观 | 服务强耦合 `UIAbilityContext`，一种新 Context 可能要修改多个服务，也难以用替身测试 | 服务依赖 Environment 和能力，弱化 Context 类型耦合；ArkTS、Kotlin 和 UI 使用同一状态 | 每次执行前都要读取最新能力，不能长期缓存；服务必须遵守 `supported` 等状态约定，否则门禁会失效 |
-| 特殊能力扩展 | UIAbility 已经拥有完整对象时，直接传入最省事，不需要学习 Adapter 协议 | 没有统一方式描述宿主的特殊能力；接入 IME、UIExtension 等只能继续加类型判断或改核心服务 | 核心能力固定，扩展能力用 `extension.<namespace>.<name>` 隔离；特殊宿主可以主动声明 | 增加协议和命名约束；Adapter 只负责声明能力状态，具体功能仍要实现对应服务；声明不准确会造成“显示可用但执行失败” |
-| 动态变化 | Context 生命周期稳定且能力不变时没有额外订阅和消息开销 | 能力变化没有统一回写渠道；`pending`、失效或降级后，服务和 UI 可能仍使用旧状态 | Adapter 能推送核心或扩展能力变化；Environment 重发完整快照，各消费方保持一致 | 需要正确订阅和销毁；Adapter 必须持续保证状态准确；状态更新增多会产生额外消息和同步成本 |
+| 非核心能力 | 不需要额外接口，旧代码只按 UIAbility 假设调用 | 输入法、扩展专属能力无法通过统一协议进入快照 | 只暴露固定 8 项核心能力，不增加公共接入 API | 新增宿主专属能力时仍需单独设计；当前版本明确不提供这类扩展能力 |
+| 动态变化 | Context 生命周期稳定且能力不变时没有额外订阅和消息开销 | 旧方案没有统一的能力降级回写 | 配置变化和监听注册失败可以在内部更新能力并重发快照 | 不再提供 Adapter 驱动的动态状态；若后续需要，应作为独立特性设计 |
 | 失败处理 | 只记录日志的实现简单，不会因能力状态更新影响主流程 | 失败被静默吞掉；UI 仍展示入口，用户点击后才发现不可用，问题排查只能翻日志 | 注册失败会回写 `degraded`、`reasonCode` 并重发快照，业务可以立即禁用入口 | 增加状态和协议复杂度；调用方必须真正检查状态；回写状态只能暴露问题，不能自动恢复缺失能力 |
 
 #### 4.1.5 核心代码对照
@@ -415,7 +408,7 @@ onAppear(
 
 ```typescript
 // ComposeComponentHost.ets
-const environment = createComposeHostEnvironment(abilityCtx, uiCtx, hostAdapter);
+const environment = createComposeHostEnvironment(abilityCtx, uiCtx);
 
 // ComposeHostEnvironment.ets
 readonly context: common.Context;
@@ -616,8 +609,7 @@ this.setCapability(
 误报为支持。
 
 **取舍**：原方案不为能力判断付出成本，但只能建立在“所有宿主都是完整 UIAbility”这一错误前提上；
-新方案能提前暴露缺失能力，代价是要维护探测规则，而且探测不等于系统最终授权，Adapter 仍必须
-如实声明宿主能力。
+新方案能提前暴露缺失能力，代价是要维护探测规则，而且探测不等于系统最终授权。
 
 **3. 服务依赖：服务读取能力，不读取 Context 的具体类型**
 
@@ -670,338 +662,121 @@ if (environment.isCapabilitySupported('accessibility')) {
 **取舍**：原服务直接访问 Context，调用路径短，但每增加一种宿主类型都可能修改服务；新架构让
 服务依赖能力，便于复用和测试，代价是每次执行前都要读取最新状态，并保证状态与真实服务同步。
 
-**4. 特殊能力扩展：旧方案直接传 `UIAbilityContext`，新方案由 Adapter 声明扩展能力**
+**4. 特殊能力扩展：当前版本不新增公共 Adapter API**
 
 旧方案没有统一的能力声明协议。入口拿到 `abilityCtx` 后，只把它当成
-`UIAbilityContext`，再通过函数参数传给各个服务。
-
-这里的“直接传入”是指：**传递同一个对象引用，不复制也不转换**。服务把引用保存到自己的
-字段中，之后直接读取该对象的字段或调用方法。服务并不知道这个对象是否真的具备对应能力，
-因为参数类型已经要求它必须是 `UIAbilityContext`。
+`UIAbilityContext`，再通过函数参数传给各个服务。服务保存同一个对象引用，之后直接读取字段
+或调用方法；如果对象不是完整 UIAbilityContext，问题会在具体调用时暴露。
 
 原方案核心代码（`ComposeComponentHost.ets`、`ComposeMessengerServices.ets`）：
 
 ```typescript
-// ComposeMessengerServices.init() 收到的 abilityCtx 已经被断言为 UIAbilityContext
-// 特殊能力没有统一协议，只能把这个对象引用直接交给服务
+// 入口只接受 UIAbilityContext，特殊能力没有扩展协议
 this.systemShareProxy = new SystemShareProxy(this.messenger);
 this.systemShareProxy.initContext(abilityCtx);
 this.appIconProxy = new AppIconProxy(this.messenger, abilityCtx);
 ```
 
-例如 `SystemShareProxy.initContext()` 只是执行 `this.context = ctx`，之后调用
-`controller.show(this.context, options)`。`AppIconProxy` 同样保存这个引用，再读取它的
-`applicationInfo`、`cacheDir` 等属性。
+当前版本不再引入 `ComposeHostAdapter` 等公共扩展接口，也不接受宿主自定义能力名。原因是：
 
-新方案不再让每个服务假定自己一定收到 `UIAbilityContext`。核心固定 9 项能力，特殊宿主通过
-Adapter 声明扩展能力，名称必须符合 `extension.<namespace>.<name>`：
+- 修复 Context 强转崩溃只需要安全读取现有字段，不需要业务方新增接入契约；
+- 输入法的 `InputClient` 生命周期属于 IMEKit，仍由输入法扩展和 `KeyboardSession` 管理；
+- 新增公共 Adapter 会扩大 API 面，并改变普通输入法业务需要接入的 API。
 
-新架构核心代码（`ComposeHostEnvironment.ets`）：
+当前方案只暴露固定的 8 项核心能力，由 Compose 从当前 Context 自动判断：
 
 ```typescript
-const EXTENSION_CAPABILITY_PATTERN =
-  /^extension\.[A-Za-z][A-Za-z0-9]*\.[A-Za-z][A-Za-z0-9]*$/;
+const CORE_HOST_CAPABILITY_NAMES: string[] = [
+  'configuration',
+  'window',
+  'share',
+  'launcher',
+  'pasteboardPermission',
+  'camera',
+  'accessibility',
+  'applicationEnvironment',
+];
+```
 
-export interface ComposeHostAdapter {
-  capability(name: string): ComposeHostCapability | undefined;
-  capabilities?(): ComposeHostCapability[];
-  subscribeCapabilityChanges?(listener: ComposeHostCapabilityListener): () => void;
+例如：
+
+```typescript
+this.setCapability(
+  'window',
+  this.windowStage !== undefined
+    ? ComposeHostCapabilityState.SUPPORTED
+    : ComposeHostCapabilityState.UNSUPPORTED,
+  this.windowStage !== undefined ? '' : 'window_stage_unavailable',
+);
+```
+
+因此当前边界是：
+
+```text
+InputMethodExtensionContext
+  ↳ Compose 能安全完成 UI 初始化
+  ↳ InputClient/KeyboardController 继续由 KeyboardSession 使用
+  ↳ Compose 不声明 inputSession，也不接管文字输入
+```
+
+```mermaid
+flowchart TD
+    A["任意 UI HostContext"] --> B["安全读取基础字段"]
+    B --> C["按平台契约判断固定 8 项能力"]
+    C --> D["生成 Capability Snapshot"]
+    D --> E["ArkTS 服务按能力执行"]
+    D --> F["Kotlin 读取能力状态"]
+    G["输入法 KeyboardSession"] --> H["IMEKit InputClient"]
+    H -. "不经过 Compose" .-> G
+
+    classDef fixed fill:#E8F5E9,stroke:#2E7D32,color:#1B5E20
+    classDef caution fill:#FFF4E5,stroke:#EF6C00,color:#8A4B08
+    class A,B,C,D,E,F fixed
+    class G,H caution
+```
+
+**取舍**：当前方案不新增业务 API，能更小范围地修复崩溃；代价是 Compose 不感知输入法
+`InputClient`、扩展专属能力等非核心能力。如果以后确实需要这些能力，应作为独立特性设计，
+再单独讨论公开接口和版本兼容。
+
+**5. 运行期变化：保留内部配置与失败回写**
+
+旧基线没有统一的能力状态更新入口。当前版本不提供 Adapter 动态订阅，只在 Compose 自身能够
+确定的内部变化发生时更新能力：
+
+1. `updateConfiguration()` 更新 `configuration`；
+2. Accessibility、ApplicationEnvironment、WindowStage 监听注册失败时回写 `degraded`；
+3. 已绑定的 Messenger 会收到重新序列化的完整快照。
+
+```typescript
+updateConfiguration(config: Configuration): void {
+  this.configurationProvider.update(config);
+  this.setCapability('configuration', ComposeHostCapabilityState.SUPPORTED);
 }
 
-private applyAdapterCapabilities(hostAdapter: ComposeHostAdapter | undefined): void {
-  if (hostAdapter === undefined) {
+updateCapability(name: string, state: ComposeHostCapabilityState, reasonCode: string = ''): void {
+  if (!this.isKnownCapabilityName(name)) {
     return;
   }
-  try {
-    const declared = hostAdapter.capabilities?.();
-    if (declared !== undefined) {
-      for (const capability of declared) {
-        if (capability !== undefined && this.isExtensionCapabilityName(capability.name)) {
-          this.applyAdapterCapability(capability.name, capability);
-        }
-      }
-    }
-  } catch (e) {
-    ComposeLogger.w('ComposeHostEnvironment', `HostAdapter.capabilities failed: ${e}`);
-  }
-  for (const name of CORE_HOST_CAPABILITY_NAMES) {
-    try {
-      const capability = hostAdapter.capability(name);
-      if (capability !== undefined) {
-        this.applyAdapterCapability(name, capability);
-      }
-    } catch (e) {
-      ComposeLogger.w('ComposeHostEnvironment', `HostAdapter.capability(${name}) failed: ${e}`);
-    }
-  }
+  this.setCapability(name, state, reasonCode);
 }
 ```
-
-例如输入法可以声明 `extension.ime.candidates`，其他特殊 Context 也能按自己的业务命名空间
-声明能力，不需要修改 Compose 的核心能力枚举。需要区分的是：Adapter 只负责声明
-“当前宿主有没有这项能力”，具体系统能力仍由对应服务实现。
-
-**`applyAdapterCapabilities()` 的执行时机**
-
-`applyAdapterCapabilities()` 只会在 `ComposeHostEnvironment` 构造时执行一次，顺序如下：
-
-1. 先写入 9 项核心能力的默认结果；
-2. 调用 `applyAdapterCapabilities(hostAdapter)`；
-3. 注册 `subscribeCapabilityChanges()`，用于后续运行期更新；
-4. Environment 构造结束后，由 `ComposeMessengerServices.init()` 初始化服务；
-5. `ComposeMessengerServices.init()` 最后调用 `environment.publishCapabilities(messenger)`，
-   绑定 Messenger 并发送第一份完整快照。
-
-`applyAdapterCapabilities()` 内部又分两条路：
-
-- 通过 `hostAdapter.capabilities()` 枚举 `extension.<namespace>.<name>` 扩展能力；
-- 通过 `hostAdapter.capability(name)` 逐项查询 9 个核心能力。
-
-每个声明最后都进入 `applyAdapterCapability()`，经过名称、状态和真实依赖校验，再交给
-`setCapability()` 写入内存。此时 Messenger 还没有绑定，所以构造阶段只更新内存，不会发送
-消息；首份快照要等 `publishCapabilities()` 才发送给 Kotlin。
 
 ```mermaid
 flowchart TD
-    A["ComposeComponentHost.onAppear"] --> B["createComposeHostEnvironment()"]
-    B --> C["ComposeHostEnvironment 构造函数"]
-    C --> D["写入 9 项核心能力默认状态"]
-    D --> E["applyAdapterCapabilities(hostAdapter)"]
-    E --> F{"hostAdapter 是否存在？"}
-    F -->|"否"| J["跳过 Adapter 覆盖"]
-    F -->|"是"| G["capabilities()<br/>枚举 extension.*"]
-    G --> H["逐个核心名称调用 capability(name)"]
-    H --> I["applyAdapterCapability()<br/>名称校验 + 真实依赖校验"]
-    I --> K["setCapability()<br/>只更新内存数组"]
-    K --> L["此时 capabilityMessenger 尚未绑定<br/>不发送消息"]
-    L --> M["注册 subscribeCapabilityChanges()"]
-    J --> M
-    M --> N["构造完成"]
-    N --> O["ComposeMessengerServices.init()"]
-    O --> P["各服务读取 Environment 当前状态"]
-    P --> Q["environment.publishCapabilities(messenger)"]
-    Q --> R["绑定 Messenger<br/>发送第一份完整 Snapshot"]
+    A["能力初始化完成"] --> B["绑定 Messenger"]
+    B --> C["发送完整 Capability Snapshot"]
+    D["配置更新或监听失败"] --> E["更新 Environment 内部固定能力"]
+    E --> C
+    C --> F["ArkTS 服务读取 Environment"]
+    C --> G["Kotlin 更新 HostCapabilitySnapshot"]
 
     classDef fixed fill:#E8F5E9,stroke:#2E7D32,color:#1B5E20
-    classDef caution fill:#FFF4E5,stroke:#EF6C00,color:#8A4B08
-    class D,G,H,I,K,M,O,P,R fixed
-    class F,J,L,Q caution
+    class A,B,C,D,E,F,G fixed
 ```
 
-**快照如何更新和发送**
-
-`setCapability(name, state, reasonCode)` 是唯一写入口：
-
-- 已有同名能力：替换数组中的对象；
-- 新能力：追加到数组；
-- 每次写入后调用 `sendCapabilitySnapshot()`；
-- Messenger 已绑定时，用 `JSON.stringify(this.capabilities)` 生成完整 JSON 并发送；
-- Messenger 未绑定时不发送，等 `publishCapabilities()` 首次发布。
-
-运行期有三类更新来源：
-
-1. Adapter 的 `subscribeCapabilityChanges()` 回调；
-2. `updateConfiguration()` 更新 `configuration`；
-3. 监听注册失败或基础字段缺失，回写 `degraded` 或 `unsupported`。
-
-```mermaid
-flowchart TD
-    A["初始能力写入内存数组"] --> B{"capabilityMessenger 已绑定？"}
-    B -->|"否：构造阶段"| C["只保留在 Environment 中"]
-    B -->|"是：首次发布后"| F
-    C --> D["publishCapabilities(messenger)"]
-    D --> E["保存 capabilityMessenger"]
-    E --> F["capabilitySnapshotJson()<br/>JSON.stringify 完整数组"]
-    F --> G["messenger.send(<br/>compose.ui:Host.capabilities, payload)"]
-
-    H["Adapter 动态推送"] --> I["applyAdapterCapability()"]
-    J["配置变化或监听失败回写"] --> K["updateCapability() / setCapability()"]
-    I --> L["setCapability()"]
-    K --> L
-    L --> M["替换同名项或追加新项"]
-    M --> B
-
-    classDef fixed fill:#E8F5E9,stroke:#2E7D32,color:#1B5E20
-    classDef caution fill:#FFF4E5,stroke:#EF6C00,color:#8A4B08
-    class D,E,F,G,I,K,L,M fixed
-    class B,C,H,J caution
-```
-
-关键源码如下（节选，保留发送与绑定逻辑）：
-
-```typescript
-publishCapabilities(messenger: Messenger): void {
-  this.capabilityMessenger = messenger;
-  this.sendCapabilitySnapshot();
-}
-
-capabilitySnapshotJson(): string {
-  return JSON.stringify(this.capabilities);
-}
-
-private sendCapabilitySnapshot(): void {
-  if (this.capabilityMessenger !== undefined) {
-    this.capabilityMessenger.send(MESSAGE_HOST_CAPABILITIES, this.capabilitySnapshotJson());
-  }
-}
-```
-
-每次发送的都是完整 Snapshot，不是增量补丁。Kotlin 收到后直接整体替换旧快照，解析失败则
-退回 `EMPTY`，所有能力都按不可用处理。
-
-**快照被谁使用**
-
-需要区分两条消费路径：
-
-1. **ArkTS 侧**直接读取同一个 `ComposeHostEnvironment`，不经过 Messenger；
-2. **Kotlin 侧**通过 Messenger 接收 JSON，解析成 `HostCapabilitySnapshot` 后保存为 Compose State。
-
-```mermaid
-flowchart TD
-    A["ComposeHostEnvironment.capabilities"] --> B["ArkTS 直接调用<br/>isCapabilitySupported / capability"]
-    A --> C["capabilitySnapshotJson()"]
-    C --> D["Messenger 发送<br/>compose.ui:Host.capabilities"]
-    D --> E["Kotlin ArkUIViewController.onReceive()"]
-    E --> F["HostCapabilitySnapshot.parse()"]
-    F --> G["hostCapabilitySnapshotState<br/>mutableStateOf"]
-
-    B --> H["ComposeMessengerServices<br/>window / accessibility"]
-    B --> I["SystemShareProxy<br/>share"]
-    B --> J["CameraBridge<br/>camera"]
-    B --> K["LocaleProvider<br/>pasteboardPermission / launcher"]
-    B --> L["ComposeComponentHost<br/>applicationEnvironment / window"]
-
-    G --> M["controller.isHostCapabilitySupported()"]
-    M --> N["ShareManager.isShareAvailable()<br/>share"]
-    M --> O["CameraManager / LocalCameraManager<br/>camera"]
-    M --> P["后续扩展能力调用方<br/>当前暂无生产消费者"]
-
-    classDef fixed fill:#E8F5E9,stroke:#2E7D32,color:#1B5E20
-    classDef caution fill:#FFF4E5,stroke:#EF6C00,color:#8A4B08
-    class A,B,C,D,E,F,G,H,I,J,K,L,M,N,O fixed
-    class P caution
-```
-
-当前每个能力的实际消费关系如下：
-
-| 能力 | ArkTS 消费方 | Kotlin 消费方 |
-| --- | --- | --- |
-| `configuration` | 不通过布尔能力控制；Density 读取 `ComposeHostConfigurationProvider` 中的配置值 | 无 |
-| `window` | `ComposeMessengerServices`、`ComposeComponentHost` | 无 |
-| `share` | `SystemShareProxy` 在每次分享请求前检查 | `ShareManager.isShareAvailable()` |
-| `launcher` | `LocaleProvider` 在打开 URI 前通过回调检查 | 无 |
-| `pasteboardPermission` | `LocaleProvider` 在申请剪贴板权限前检查 | 无 |
-| `camera` | `CameraBridge` 在创建或复用相机代理前检查 | `CameraManager` 通过 `LocalCameraManager` 检查 |
-| `accessibility` | `ComposeMessengerServices` 创建无障碍服务前检查 | 无 |
-| `applicationEnvironment` | `ComposeComponentHost` 注册环境回调前检查 | 无 |
-| `inputSession` | 当前无生产消费者 | 当前无生产消费者 |
-| `extension.<namespace>.<name>` | 可用通用 `capability()` 查询，当前无内置消费者 | 可调用通用 `isHostCapabilitySupported()`，当前无生产调用方 |
-
-Kotlin 接收和查询快照的代码位于 `ArkUIViewController.kt`：
-
-```kotlin
-messenger.onReceive("compose.ui:Host.capabilities") { message ->
-    hostCapabilitySnapshotState.value = HostCapabilitySnapshot.parse(message)
-    // kLog.i("ComposeHost:", "capabilities updated id=$id payload=$message") 日志省略
-    ""
-}
-```
-
-```kotlin
-fun isHostCapabilitySupported(name: String): Boolean =
-    hostCapabilitySnapshotState.value.isSupported(name)
-```
-
-`hostCapabilitySnapshotState` 是 `mutableStateOf`。当 `ShareManager` 等在 Compose 组合期间读取
-该状态时，能力变化可以触发对应界面重组；相机等命令式调用则在真正创建代理或发送 RPC 前
-重新读取，避免使用初始化时的旧结果。Kotlin 只把 `"supported"` 判为可用，`pending`、
-`degraded`、`unsupported` 或解析失败后的 `EMPTY` 都返回 `false`。
-
-因此各服务不会长期缓存初始化时的布尔值：ArkTS 的分享与相机处理会在真正执行前重新读取；
-Kotlin 的 `isHostCapabilitySupported()` 也会读取最新的 State。Adapter 推送
-`pending → supported` 或把状态降为 `degraded` 后，入口和实际调用判断会同步变化。
-
-**取舍**：旧方案在 UIAbility 中只需把完整对象交给服务，最省事，但非 UIAbility 宿主没有途径
-声明特殊能力；新方案增加命名空间和 Adapter 协议，换来扩展性，代价是协议维护成本，并且
-Adapter 声明必须准确、实际执行服务也必须存在。
-
-**5. 动态变化：运行期状态更新后重新发布完整快照**
-
-旧基线没有统一的动态能力模型，服务只在初始化时保存一次 Context，也无法把运行期状态变化
-通知 ArkTS 服务和 Kotlin/UI。现在 Adapter 可以更新任意核心或合法扩展能力：
-
-原方案核心代码（`SystemShareProxy.ets`）：
-
-```typescript
-// 初始化时保存一个强类型 Context，之后仅判断是否为空；
-// Context 对应能力在运行期失效时，调用方仍会继续调用系统能力。
-export class SystemShareProxy {
-  private context: common.UIAbilityContext | null = null;
-
-  initContext(ctx: common.UIAbilityContext): void {
-    this.context = ctx;
-  }
-
-  private handleShow(message: string): void {
-    // message 解析、req/items 校验以及 SharedData / options / controller 构造省略
-    if (!this.context) {
-      hilog.error(DOMAIN, TAG, 'handleShow: context is null');
-      this.messenger.send("compose.share:failed",
-        JSON.stringify({
-          callbackId: req.callbackId,
-          error: 'context is null'
-        }));
-      return;
-    }
-    // options 和 controller 的构造省略
-    controller.show(this.context, options);
-  }
-}
-```
-
-新架构核心代码（`ComposeHostEnvironment.ets`）：
-
-```typescript
-// 构造函数中的动态订阅
-try {
-  this.adapterUnsubscribe = hostAdapter?.subscribeCapabilityChanges?.(
-    (capability: ComposeHostCapability): void => {
-      try {
-        this.applyAdapterCapability(capability.name, capability);
-      } catch (e) {
-        ComposeLogger.w('ComposeHostEnvironment', `HostAdapter capability update failed: ${e}`);
-      }
-    },
-  );
-} catch (e) {
-  ComposeLogger.w('ComposeHostEnvironment', `HostAdapter subscription failed: ${e}`);
-  this.adapterUnsubscribe = undefined;
-}
-
-// 同名能力替换后立即重新发布完整快照
-private setCapability(
-  name: string,
-  state: ComposeHostCapabilityState,
-  reasonCode: string = '',
-): void {
-  const next = new ComposeHostCapability(name, state, reasonCode);
-  for (let index = 0; index < this.capabilities.length; index++) {
-    if (this.capabilities[index].name === name) {
-      this.capabilities[index] = next;
-      this.sendCapabilitySnapshot();
-      return;
-    }
-  }
-  this.capabilities.push(next);
-  this.sendCapabilitySnapshot();
-}
-```
-
-例如 `InputClient` 绑定后，输入法可以把 `inputSession` 从 `pending` 更新为 `supported`；
-ArkTS 服务和 Kotlin/UI 收到的是同一份最新状态，不会出现入口已经启用但服务仍使用旧值。
-
-**取舍**：旧方案保存一个静态引用实现简单，能力稳定时没有额外开销，但运行期能力变化后状态会
-过期；新方案能及时反映变化，代价是需要处理订阅、退订、重复发布和 Host 销毁后的迟到回调。
+**取舍**：取消 Adapter 后，Compose 不再能接收宿主自定义的动态能力，但 API 面保持封闭、
+业务接入成本更低；输入法真实输入仍由 `KeyboardSession` 直接完成，不依赖 Compose 能力系统。
 
 **6. 失败处理：注册或执行失败时回写能力状态**
 
@@ -1141,7 +916,10 @@ flowchart TD
 
 **修复方案**
 
-`ComposeHostEnvironment` 成为唯一宿主描述对象。`ComposeComponentHost.onAppear()` 接收 `common.Context` 和可选 `ComposeHostAdapter`，然后创建 Environment；`ComposeMessengerServices` 不再接收 `UIAbilityContext`，只接收 Environment。共享 Context 保留在 Environment 中，窗口、分享、相机、配置和输入会话分别通过能力或专用对象获取。
+`ComposeHostEnvironment` 成为唯一宿主描述对象。`ComposeComponentHost.onAppear()` 接收
+`common.Context`，然后创建 Environment；`ComposeMessengerServices` 不再接收
+`UIAbilityContext`，只接收 Environment。共享 Context 保留在 Environment 中，窗口、分享、
+相机和配置分别通过能力或专用对象获取。
 
 修复后流程：
 
@@ -1149,11 +927,10 @@ flowchart TD
 flowchart TD
     A["任意宿主 Context<br/>统一为 common.Context"] --> D["createComposeHostEnvironment()"]
     B["UIContext<br/>页面与节点操作"] --> D
-    C["ComposeHostAdapter<br/>可选，声明扩展特殊能力"] --> D
     D --> E["共享 Context<br/>resourceManager / 目录 / applicationInfo"]
     D --> F["ConfigurationProvider<br/>配置统一入口"]
     D --> G["windowStage 和 abilityContext<br/>可选字段"]
-    D --> H["Capability Snapshot<br/>supported / degraded / pending / unsupported"]
+    D --> H["Capability Snapshot<br/>supported / degraded / unsupported"]
     E --> I["AppIcon / 通用 Context 服务"]
     F --> J["Density"]
     G --> K["Window / Keyboard / Share"]
@@ -1491,7 +1268,7 @@ flowchart TD
 
 **修复方案**
 
-CameraBridge 改为绑定 `ComposeHostEnvironment`，不再调用全局 `getContext()`。`ensureCameraProxy()` 在创建或复用代理前检查 `camera` 能力；不支持时主动释放旧代理并返回 `camera_capability_unavailable`。CameraProxy 使用 Environment 中注入的 `common.Context`。Kotlin CameraManager 也加入能力检查，避免等待 ArkTS 超时。
+CameraBridge 改为绑定 `ComposeHostEnvironment`，不再调用全局 `getContext()`。`ensureCameraProxy()` 在创建或复用代理前检查 `camera` 能力；不支持时主动释放旧代理并返回 `camera_capability_unavailable`。CameraProxy 使用 Environment 中注入的 `common.Context`。Kotlin 侧由 `CameraManager.isHostCapabilitySupported()` 提供能力查询；`CameraException` 属于 `ui-adaptive` 层，因此由 `availableCameras()` 和 `OhosCameraController.initialize()` 在发送 RPC 前读取结果并抛出 `camera-unsupported`，避免 `ui` 模块反向依赖上层异常类型。
 
 修复后流程：
 
@@ -1841,7 +1618,7 @@ flowchart TD
 
 **修复方案**
 
-销毁分成三个明确阶段。首先由 ComponentLifecycle 调用 WindowStage 和 Accessibility 的 `aboutToDisappear()`；然后 ComposeMessengerServices 释放 Density、Camera，并清空服务引用；最后 `ComposeHostEnvironment.dispose()` 解除 Adapter 动态订阅和 Messenger 引用。Camera 释放时校验代理所属的 Messenger，避免旧页面清理新页面代理。
+销毁分成三个明确阶段。首先由 ComponentLifecycle 调用 WindowStage 和 Accessibility 的 `aboutToDisappear()`；然后 ComposeMessengerServices 释放 Density、Camera，并清空服务引用；最后 `ComposeHostEnvironment.dispose()` 清空 Messenger 引用。Camera 释放时校验代理所属的 Messenger，避免旧页面清理新页面代理。
 
 修复后流程：
 
@@ -1854,7 +1631,7 @@ flowchart TD
     D --> F["releaseCameraProxy(expectedMessenger)"]
     D --> G["清空 Share/AppIcon/Drag 等引用"]
     A --> H["HostEnvironment.dispose()"]
-    H --> I["Adapter unsubscribe + Messenger 置空"]
+    H --> I["Messenger 引用置空"]
     C --> J["Host 资源完成单一所有者清理"]
     E --> J
     F --> J
@@ -1944,12 +1721,10 @@ flowchart TD
 
 **修复方案**
 
-ComposeHostEnvironment 维护统一快照。前 9 项是 Compose 核心协议，名称固定；特殊宿主通过
-Adapter 增加符合 `extension.<namespace>.<name>` 的扩展能力，例如
-`extension.ime.candidates`：
+ComposeHostEnvironment 维护统一的固定能力快照，共 8 项：
 
 ```text
-核心能力（固定 9 项）
+核心能力（固定 8 项）
 configuration
 window
 share
@@ -1958,16 +1733,11 @@ pasteboardPermission
 camera
 accessibility
 applicationEnvironment
-inputSession
-
-扩展能力（Adapter 枚举，命名空间隔离）
-extension.<namespace>.<name>
 ```
 
 ArkTS 服务在真正执行前查询 Environment；Kotlin 解析完整快照并保存为 Compose State。
-`supported` 正常执行，`degraded` 使用默认值或替代路径，`pending` 和 `unsupported` 不执行。
-Adapter 的 `capabilities()` 可以枚举扩展能力，`subscribeCapabilityChanges()` 可以更新核心或扩展能力；
-Environment 校验名称后重新发布完整快照，不再只接收 `inputSession`。
+`supported` 正常执行，`degraded` 使用默认值或替代路径，`unsupported` 不执行。Environment
+只允许配置更新和监听失败回写内部已知能力，不接受宿主自定义名称。
 
 能力快照覆盖 Window、Share、Camera、Accessibility、ApplicationEnvironment、Locale 等业务能力；
 `UIObserver` 仍只影响页面生命周期辅助同步，失败时继续记录日志，不冒充窗口或页面能力。
@@ -1976,11 +1746,10 @@ Environment 校验名称后重新发布完整快照，不再只接收 `inputSess
 
 ```mermaid
 flowchart TD
-    A["Context 默认探测"] --> C["Capability Snapshot<br/>核心 9 项 + extension.*"]
-    B["HostAdapter 初始声明<br/>capability() + capabilities()"] --> C
-    D["Adapter 动态更新<br/>任意核心能力或扩展能力"] --> V{"名称合法？"}
+    A["Context 默认探测"] --> C["Capability Snapshot<br/>固定 8 项核心能力"]
+    D["配置更新或监听失败回写"] --> V{"核心能力名称？"}
     V -->|"是"| C
-    V -->|"否"| X["丢弃，不进入 Kotlin 协议"]
+    V -->|"否"| X["丢弃"]
     C --> E["ArkTS 服务按请求实时读取"]
     C --> F["Kotlin HostCapabilitySnapshot"]
     F --> G["mutableStateOf 保存"]
@@ -1991,7 +1760,7 @@ flowchart TD
 
     classDef fixed fill:#E8F5E9,stroke:#2E7D32,color:#1B5E20
     classDef danger fill:#FDE2E1,stroke:#C62828,color:#7F1D1D
-    class A,B,C,D,E,F,G,H,I,J fixed
+    class A,C,D,E,F,G,H,I,J fixed
     class X danger
 ```
 
@@ -2116,7 +1885,7 @@ flowchart TD
 
 **修复方案**
 
-主路径已经优先使用 `getUIContext().getHostContext()`，并只把结果当作 `common.Context`，不再强转 UIAbilityContext。取得后保存到 ComposeHostEnvironment，后续服务不再重复调用全局 `getContext()`。当前仍保留 `getContext()` 作为旧环境兼容回退；要完全消除多实例风险，下一步应要求 HostAdapter 显式提供 Context，或在 Compose 组件属性中直接注入 Context。
+主路径已经优先使用 `getUIContext().getHostContext()`，并只把结果当作 `common.Context`，不再强转 UIAbilityContext。取得后保存到 ComposeHostEnvironment，后续服务不再重复调用全局 `getContext()`。当前仍保留 `getContext()` 作为旧环境兼容回退；要完全消除多实例风险，下一步可以把 Context 作为 Compose 组件的显式输入。
 
 修复后流程：
 
@@ -2142,9 +1911,9 @@ flowchart TD
 上述风险修复最终收敛为四个约束：
 
 1. Fusion 和 Skia 只向 Host 提供一个真实的 `common.Context`；
-2. `ComposeHostEnvironment` 负责探测基础字段、应用 Adapter 声明并生成能力快照；
+2. `ComposeHostEnvironment` 根据当前 Context 自动探测固定的 8 项能力；
 3. ArkTS 服务和 Kotlin/UI 按能力执行，不再按 Context 类型分支；
-4. 能力变化、注册失败和服务销毁都经过同一个 Environment 生命周期。
+4. 配置变化、监听注册失败和服务销毁都经过同一个 Environment 生命周期。
 
 旧方案与新实现逐项代码对照见 4.1.5；本章从整体链路说明这些改动如何组合运行。
 
@@ -2159,82 +1928,58 @@ flowchart TD
     D -->|"为空"| F["兼容回退：getContext()<br/>记录 Context 来源风险"]
     F --> E
     E --> G["createComposeHostEnvironment()"]
-    G --> H["安全提取基础字段<br/>bundleName / applicationContext / config"]
-    G --> I["按平台契约探测能力<br/>window / abilityContext / startAbility / 权限 Context"]
-    G --> J["应用宿主 Adapter<br/>声明核心能力、枚举 extension.*"]
-    H --> K["生成初始 Capability"]
+    G --> H["安全提取基础字段<br/>bundleName / applicationContext / windowStage / config"]
+    G --> I["按平台契约判断<br/>share / launcher / 权限 / camera / accessibility"]
+    H --> K["生成固定 8 项能力状态<br/>supported / degraded / unsupported"]
     I --> K
-    J --> K
     K --> L["创建 ComposeHostEnvironment"]
     L --> M["初始化 ComposeMessengerServices"]
+    M --> N["发布 Capability Snapshot"]
 
     classDef fixed fill:#E8F5E9,stroke:#2E7D32,color:#1B5E20
     classDef caution fill:#FFF4E5,stroke:#EF6C00,color:#8A4B08
-    class E,G,H,I,J,K,L,M fixed
+    class E,G,H,I,K,L,M,N fixed
     class F caution
 ```
 
-### 5.2 运行期：能力门禁、动态更新与失败回写
+### 5.2 运行期：能力门禁、内部更新与失败回写
+
+当前版本没有公开 Adapter 动态能力协议。运行期更新仅来自 Compose 自身可确认的变化：
+`updateConfiguration()` 和学习/注册失败回写。
 
 ```mermaid
 flowchart TD
-    A["Environment 绑定 Messenger"] --> B["发布完整 Capability Snapshot"]
-    B --> C["ArkTS 服务读取 Environment"]
-    B --> D["Kotlin 解析 HostCapabilitySnapshot"]
+    A["Environment 初始化结果"] --> B["绑定 Messenger"]
+    B --> C["发布完整 Capability Snapshot"]
+    C --> D["ArkTS 服务读取 Environment"]
+    C --> E["Kotlin 解析 HostCapabilitySnapshot"]
 
-    C --> E{"请求的能力状态"}
-    D --> E
-    E -->|"supported"| F["执行系统 API<br/>系统仍做最终权限校验"]
-    E -->|"degraded"| G["使用默认值、缓存或替代路径"]
-    E -->|"pending / unsupported"| H["不执行<br/>跳过或返回明确不可用"]
+    D --> F{"请求的能力状态"}
+    E --> F
+    F -->|"supported"| G["执行系统 API<br/>系统仍做最终权限校验"]
+    F -->|"degraded"| H["使用默认值、缓存或替代路径"]
+    F -->|"unsupported"| I["不执行<br/>跳过或返回明确不可用"]
 
-    I["Adapter 推送运行期变化"] --> J{"名称是核心能力<br/>或合法 extension.*？"}
-    J -->|"否"| K["丢弃，不发送给 Kotlin"]
-    J -->|"是"| L{"声明 supported 时<br/>真实依赖是否存在？"}
-    L -->|"否"| M["标记 unsupported<br/>写入 reasonCode"]
-    L -->|"是"| N["更新 Capability"]
-    M --> O["重新发布完整快照"]
-    N --> O
-
-    P["Window / Accessibility /<br/>ApplicationContext 注册失败"] --> Q["对应能力回写 degraded<br/>写入 reasonCode"]
-    Q --> O
-    O --> C
-    O --> D
+    J["配置变化或监听注册失败"] --> K["Environment.updateCapability()"]
+    K --> L["替换固定能力状态"]
+    L --> M["重新发布完整 Snapshot"]
+    M --> C
 
     classDef fixed fill:#E8F5E9,stroke:#2E7D32,color:#1B5E20
     classDef caution fill:#FFF4E5,stroke:#EF6C00,color:#8A4B08
-    classDef danger fill:#FDE2E1,stroke:#C62828,color:#7F1D1D
-    class B,C,D,F,G,N,O fixed
-    class I,L,M,P,Q caution
-    class K danger
+    class B,C,D,E,G,H,K,L,M fixed
+    class J caution
 ```
 
-能力状态的含义和流转如下：
+能力状态只有三种：
 
-```mermaid
-flowchart TD
-    A["Environment 初始化"] --> B{"调用前提是否成立？"}
-    B -->|"成立"| C["supported<br/>允许调用，系统仍做最终校验"]
-    B -->|"不成立"| D["unsupported<br/>当前 Context 不具备该能力"]
-    E["Adapter 声明等待宿主连接"] --> F["pending<br/>已声明，但当前不可调用"]
-    F -->|"连接完成并推送 supported"| C
-    C -->|"监听注册失败，仅部分能力可用"| G["degraded<br/>走默认值或替代路径"]
-    D -->|"Adapter 接管并声明等待连接"| F
+- `supported`：当前宿主满足调用前提，可以进入正常路径；
+- `degraded`：已有能力不完整，只能走默认值或替代路径；
+- `unsupported`：当前 Context 不具备该能力，不能调用。
 
-    classDef fixed fill:#E8F5E9,stroke:#2E7D32,color:#1B5E20
-    classDef caution fill:#FFF4E5,stroke:#EF6C00,color:#8A4B08
-    classDef danger fill:#FDE2E1,stroke:#C62828,color:#7F1D1D
-    class C fixed
-    class F,G caution
-    class D danger
-```
+`supported` 也不代表权限已授予，系统仍会检查权限声明和用户授权。
 
-四种状态只有一种执行语义：只有 `supported` 允许进入正常调用路径。`pending` 表示宿主能力
-已经声明但尚未就绪；`degraded` 表示已有能力不完整，只能使用明确的替代路径；`unsupported`
-表示当前对象不具备该能力，不能调用。监听注册失败后，单纯把快照改回 `supported` 不会自动
-重建已经失败的监听，服务实现必须同步修复。
-
-### 5.3 销毁：集中释放监听、服务和 Adapter 订阅
+### 5.3 销毁：集中释放监听和服务
 
 ```mermaid
 flowchart TD
@@ -2245,84 +1990,55 @@ flowchart TD
     C --> F["注销 WindowStage / Accessibility 监听"]
     D --> G["释放 Density / Camera"]
     D --> H["清空 Share / AppIcon / Drag 等引用"]
-    E --> I["调用 Adapter unsubscribe"]
     E --> J["清空 Messenger 引用"]
     F --> K["Host 资源释放完成"]
     G --> K
     H --> K
-    I --> K
     J --> K
 
     classDef fixed fill:#E8F5E9,stroke:#2E7D32,color:#1B5E20
-    class A,C,D,E,F,G,H,I,J,K fixed
+    class A,C,D,E,F,G,H,J,K fixed
 ```
 
-## 6. 典型场景与扩展机制
+## 6. 典型场景走查
 
 ### 6.1 输入法实例走查
 
 ```text
 1. 用户点击输入框，系统拉起 CMP 输入法 Panel。
-
-2. Compose 页面执行 aboutToAppear，取得 uiContext 和 hostContext。
-   hostContext 的真实类型是 InputMethodExtensionContext。
-
-3. createComposeHostEnvironment 提取公共对象：
-   - bundleName = 安全读取 context.applicationInfo.name
-   - applicationContext = 安全读取 context.getApplicationContext()
-   - config = context.config
+2. getHostContext() 返回 InputMethodExtensionContext。
+3. createComposeHostEnvironment 安全读取 applicationInfo、applicationContext、config：
    - windowStage = undefined
    - abilityContext = undefined
-
-4. 生成初始能力：
+4. 生成能力状态：
    - configuration = supported
    - window = unsupported
    - share = unsupported
    - launcher = supported
    - pasteboardPermission = unsupported
    - camera = unsupported
-   - inputSession = unsupported
-   - accessibility / applicationEnvironment：有对应基础对象时为 supported，否则 unsupported
-
-5. 输入法宿主提供 HostAdapter：
-   - 初始化时声明 inputSession = pending
-   - InputClient 绑定完成后推送 supported
-
-6. Environment 创建服务并发布完整 Snapshot。
-   - ArkTS 服务跳过 WindowStage 和分享调用
-   - Kotlin 隐藏不可用入口
-   - 普通 Compose 页面仍然正常布局、绘制和接收触摸
-   - 输入会话就绪后，输入相关功能按 Snapshot 启用
-   - 若全局监听注册失败，对应能力改为 degraded 并再次发布快照
+   - accessibility / applicationEnvironment：有基础对象时 supported，否则 unsupported
+5. Compose 服务跳过 WindowStage、分享、权限和相机路径，页面仍可完成布局和绘制。
+6. 输入法按键继续通过 KeyboardSession → InputClient 完成，不经过 Compose 能力快照。
 ```
 
 ### 6.2 普通 UIAbility 实例走查
 
 ```text
-1. 用户点击应用图标，EntryAbility 创建窗口并加载 Compose 页面。
-
-2. Compose 页面取得当前 uiContext 和 UIAbilityContext。
-
-3. ComposeHostEnvironment 提取：
-   - bundleName
-   - applicationContext
-   - windowStage
-   - abilityContext
-   - configurationProvider
-
-4. 生成初始能力：
+1. EntryAbility 创建窗口并加载 Compose 页面。
+2. getHostContext() 返回 UIAbilityContext。
+3. Environment 安全读取 windowStage、abilityContext、config。
+4. 生成能力状态：
    - configuration = supported
    - window = supported
    - share = supported
    - launcher = supported
-   - camera / pasteboardPermission 按平台规则判断
-   - inputSession = unsupported
-
+   - pasteboardPermission / camera = supported
+   - accessibility / applicationEnvironment = supported
 5. Snapshot 发布给 ArkTS 和 Kotlin：
    - WindowStageManager 注册窗口事件
-   - KeyboardManager 监听键盘高度变化
-   - Share 入口可见且可以打开系统分享面板
-   - Kotlin 和 UI 读取同一份能力状态
+   - KeyboardManager 监听键盘高度
+   - Share 入口和调用保持一致
 ```
 
 两种宿主的 Snapshot 对比：
@@ -2333,77 +2049,134 @@ flowchart TD
 | `window` | unsupported | supported |
 | `share` | unsupported | supported |
 | `launcher` | supported | supported |
-| `camera` | unsupported | 取决于平台权限能力 |
-| `inputSession` | Adapter 推送 `pending -> supported` | unsupported |
+| `pasteboardPermission` | unsupported | supported |
+| `camera` | unsupported | supported |
+| `accessibility` | 取决于 bundleName | supported |
+| `applicationEnvironment` | 取决于 ApplicationContext | supported |
 
 ### 6.3 `UIExtensionContext` 实例走查：Share 扩展
 
-`UIExtensionContext` 不是输入法的专门替代品，而是平台 UI 扩展的通用 Context。以
-`ShareExtensionAbility` 为例，它可以作为与 `UIAbilityContext` 不同的第二类验证样本：
-
 ```text
-1. 系统通过 ShareExtensionAbility 打开 Compose 页面。
+1. ShareExtensionAbility 打开 Compose 页面。
 2. getHostContext() 返回 UIExtensionContext。
-3. Environment 安全读取 applicationInfo、config，并探测 UIExtension 平台契约：
-   - windowStage：不存在
-   - abilityInfo：不存在，因此 abilityContext = undefined
-   - extensionAbilityInfo + startAbilityForResult / terminateSelfWithResult：存在
-   - startAbility：存在
-4. 得到的能力状态：
+3. Environment 读取 applicationInfo、config，并探测 UIExtension 平台契约：
+   - windowStage 不存在，abilityInfo 不存在
+   - extensionAbilityInfo + startAbilityForResult / terminateSelfWithResult 存在
+   - startAbility 存在
+4. 生成能力状态：
    - configuration = supported
    - window = unsupported
-   - share（调用 Compose 发起系统分享）= unsupported
-   - launcher = supported
-   - pasteboardPermission / camera = supported
-   - inputSession = unsupported
-5. Compose 仍能完成布局、绘制和触摸；平台专属能力按状态跳过。
+   - share（Compose 作为 UIAbility 发起系统分享）= unsupported
+   - launcher / pasteboardPermission / camera = supported
+   - accessibility / applicationEnvironment = supported
+5. Compose 仍能完成布局、绘制和触摸；不存在的 UIAbility 能力按状态跳过。
 ```
 
 这里的 `pasteboardPermission`、`camera` 表示平台契约允许调用交互式权限流程，不表示用户已经
 授权；实际调用仍要检查权限声明、授权状态和设备能力。
 
-这证明问题不是“输入法特例”：同一组 `UIAbilityContext` 专属假设同样会影响 Share、Embedded UI、
+这证明问题不是“输入法特例”：同一组 UIAbilityContext 专属假设同样会影响 Share、Embedded UI、
 FormEdit 等 UIExtensionContext。区别只在于每类宿主真正具备的平台能力不同，最终由能力状态
 决定，而不是由 Context 名称决定。
 
-### 6.4 通用能力扩展与运行期回写
+### 6.4 输入法特殊能力与 Compose 的边界
 
-这层设计不区分“输入法 Context”“分享 Context”，只约束能力协议：
+当前版本不解决“Compose 管理输入法会话”这个新特性，只解决 Compose 在输入法 Context 中初始化
+崩溃的问题。因此：
 
-- 9 项核心能力由 Compose 定义，名称固定；
-- 其它特殊能力由宿主 Adapter 用 `extension.<namespace>.<name>` 声明，Environment 只接受合法名称；
-- Adapter 可枚举扩展能力，也可在 `InputClient` 绑定等事件发生后更新任意核心/扩展能力；
-- Adapter 声明 `supported` 仍要核对真实执行依赖。例如相机内置调用需要完整的 UI 权限 Context，
-  只有声明却没有对应 Context 会标为 `unsupported`；完整 `UIExtensionContext` 则正常通过。
+- Compose 不暴露 `ComposeHostAdapter`；
+- Compose 不声明 `inputSession`；
+- 输入法不通过 `extension.*` 向 Compose 注册新能力；
+- `KeyboardSession` 仍直接保存 `InputClient`、`KeyboardController`，按键仍直接调用 IMEKit。
 
-`applyAdapterCapabilities()` 的执行时序、快照更新/发送流程、ArkTS 与 Kotlin 消费方已在
-4.1.5 第 4 项给出，本节不重复维护同一套流程图和映射表。
+后续如果确实需要“Compose 根据 InputClient 是否绑定来控制 UI”，应作为独立功能重新设计，而不是
+混入本次崩溃修复。
 
-## 7. 验证边界与剩余风险
+## 7. 验证结果与剩余风险
 
-### 7.1 验证边界
+### 7.1 最终验证结果
 
-本次提交 `0bbb3d39840347ace1011ec87ad6fbea5ba75057` 的能力模型补齐没有新增真机验证。
-已有输入法和 Share 场景验证用于证明旧风险确实存在，但不能替代本次重构后的最终回归。
+最终修复提交为 `d8002b49a19359341a0a848f7c77f4e7a7846425`，样例提交为
+`30dc7d33fbc68325c3ee970cd8ff86e10158c00b`。本次只保留 Context 崩溃修复所需的内部能力模型，
+不再导出或透传公共 Adapter API。
 
-当前完成的检查：
+**Adapter 清理范围**
 
-- `git diff --check` 通过；
-- 相关 ArkTS 文件通过语法解析；
-- Harness 已执行 ktlint、detekt，未报告代码问题；
-- codelinter 因本机 DevEco 6.0 工具报 `targets: undefined` 未完成；
-- 尚未重新执行 HAP 构建和真机回归。
+| 范围 | 文件 | 最终状态 |
+| --- | --- | --- |
+| 公共入口 | `Index.ets`、`Compose.ets`、Fusion/Skia 的 `Compose.ets` | 删除 Adapter 类型导出、`hostAdapter` 参数及后端透传 |
+| 能力模型 | `ComposeHostEnvironment.ets` | 删除 Adapter、订阅、`inputSession`、`extension.*` 和 pending 状态；固定为 8 项核心能力 |
+| 服务与说明 | Compose Host、Camera Bridge、Locale、Share 及 Kotlin 注释 | 清理 Adapter/pending 描述，保留真实能力门禁 |
+| 样例 | `InputMethodIndex.ets` | 删除 Adapter import、实现类、字段和 `Compose` 传参 |
+| 构建修正 | `CameraManager.kt`、`CameraController.ohos.kt` | `ui` 层只查询能力，`ui-adaptive` 层抛出自身定义的 `CameraException` |
+
+**构建结果**
+
+| 验证项 | 结果 | 说明 |
+| --- | --- | --- |
+| ArkTS/HAR | 成功 | `E` / release / skia；构建 `compose.har` 7 秒，安装 HAR 1 秒，HAP 安装启动 14 秒 |
+| 最终 Kotlin/Native 与 HAP | 成功 | `A` / release / skia；总耗时 137 秒，其中 Core 发布 123 秒、Platform 2 秒、Sample 4 秒、HAP/安装/启动 8 秒 |
+| HAP | 通过 | `release`，Skia；包名 `com.tencent.compose` |
+| 最终 HAP 校验 | 通过 | `20261218162819_最终无_Adapter_输入法_Context_崩溃修复_release_A.hap`，SHA-256 `ce2251e13e1e2ab90ae68ca7d3ec46f9843ab3b885e5045160f20b224d7ca416` |
+
+**静态检查**
+
+- Core 与 sample 的 `git diff --check` 通过。
+- `lint-check.js` 的 `ktlint` 对最终改动文件无报错。
+- `detekt` 仍返回仓库既有问题（大类、函数数量、返回个数和魔法数字），本次没有新增函数或规则项。
+- 本机 `codelinter` 包装脚本指向不存在的 DevEco 5.0.4，未完成该项；对应 ArkTS 源码已由
+  `hvigor` 实际构建 `compose.har` 和 HAP 验证。
+
+**真机验证**
+
+- 设备：`6WX0126131000878`；应用包名：`com.tencent.compose`；渲染管线：Skia。
+- 用户路径：启用并切换到 CMP 输入法 → 冷启动 demo → 打开 `keyboard-type` → 点击“用户名”
+  输入框 → 显示 CMP 键盘 Panel → 点击 `q` → 输入框出现 `q`。
+- 最终 Panel 截图：[final-panel.jpeg](../../artifacts/reports/context-refactor-no-adapter-20261218/final-panel.jpeg)；
+  按键输入截图：[final-typed.jpeg](../../artifacts/reports/context-refactor-no-adapter-20261218/final-typed.jpeg)。
+- 关键日志顺序见 [final-hilog-panel.txt](../../artifacts/reports/context-refactor-no-adapter-20261218/final-hilog-panel.txt)：
+
+```text
+InputMethodCrashService onCreate
+createPanel start
+inputStart
+createPanel succeeded
+resize succeeded, loading Compose page
+setUiContent succeeded
+InputMethodIndex aboutToAppear hostContextAvailable=true
+capabilities updated（固定 8 项）
+```
+
+输入法 Panel 的能力快照为：
+
+```text
+configuration          supported
+window                 unsupported
+share                  unsupported
+launcher               supported
+pasteboardPermission   unsupported
+camera                 unsupported
+accessibility          supported
+applicationEnvironment supported
+```
+
+点击按键后，输入框真实显示 `q`；主进程与 `com.tencent.compose:inputMethod` 进程都保持存活。
+[final-faultlogger-before.txt](../../artifacts/reports/context-refactor-no-adapter-20261218/final-faultlogger-before.txt)
+与
+[final-faultlogger-after.txt](../../artifacts/reports/context-refactor-no-adapter-20261218/final-faultlogger-after.txt)
+的差集为空，没有新增 `jscrash-com.tencent.compose` 或类型强转异常。验证结束后设备已切回
+`com.huawei.hmos.inputmethod`，CMP 输入法已恢复为禁用状态。
 
 ### 7.2 仍存在的风险
 
 - 模块级 `resourceManager` 仍没有等价替代；
 - AppIcon warm-up 仍在初始化时立即启动；
 - IME 交互式权限、系统分享和 `InputClient` 不能由普通 Context 替代；
-- `ComposeHostAdapter` 当前只提供能力声明与状态订阅，不提供通用执行端口；后续新增扩展业务
-  能力时，仍要同时实现对应的 ArkTS/Kotlin 调用链路；
+- 当前能力集合固定为 8 项，不提供宿主自定义能力声明；后续若需要输入会话等动态能力，应作为
+  独立特性设计；
 - `PhotoEditorExtensionContext`、`LiveFormExtensionContext` 等已确认可以承载 ArkUI 页面，但尚未接入 Compose 适配并做真机验证；
 - 后续平台若新增 UI HostContext，需要更新平台分类并验证，不能假设现有能力自动适用；
-- Sample 仍引用已删除的 `ComposeHostKind`，且尚未接入 `inputSession` 动态推送。
+- 输入法按键仍只由样例的 `KeyboardSession` 和 IMEKit 处理，Compose 不感知输入会话。
 
 ## 8. 最终结论
 
@@ -2414,6 +2187,5 @@ FormEdit 等 UIExtensionContext。区别只在于每类宿主真正具备的平�
 3. 能力缺失没有统一状态，错误要么直接崩溃，要么被日志吞掉。
 
 本次修复同时调整了 Context 类型边界、服务初始化参数、可选能力判断和生命周期所有权，把原来的
-**类型驱动初始化**改成**能力驱动初始化**。这样从代码路径上消除了输入法和 Share 扩展的强转
-崩溃，也让后续特殊宿主通过 `ComposeHostAdapter` 接入，不再依赖继续增加具体 Context 类型
-判断。最终运行效果仍需要按 7.1 完成构建和真机回归确认。
+**类型驱动初始化**改成基于固定核心能力的初始化。这样从代码路径上消除了输入法和 Share 扩展
+的强转崩溃，同时不增加面向业务的公共 Adapter API。最终运行效果以第 7 章的真机验证结果为准。
