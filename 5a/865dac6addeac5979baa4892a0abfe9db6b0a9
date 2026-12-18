@@ -1,0 +1,32 @@
+Compose初始化上下文与输入法/compose-init-context-risks-after-refactor-20261210.md
+  s_a75a21c3efbdc3::t_dacc9e3fceec83 4-5,8,253,1271,2099-2101,2103,2105-2113,2115-2120,2122,2124-2128,2130,2132-2168
+  s_a75a21c3efbdc3::t_fc8aebd1d200a8 6,17,60,97
+  s_a75a21c3efbdc3::t_53790f673d1ed0 612,1621,1634,1888,1914,1916,1931-1933,1937,1941,1945-1948,1952-1955,1957-1961,1963-1966,1970-1971,1974-1978,1980-1982,2000,2003,2009-2010,2013,2020-2022,2028-2031,2036-2037,2040-2041,2052-2055,2060,2062-2066,2069-2072,2078,2082-2093,2175-2176,2179,2190-2191
+  s_a75a21c3efbdc3::t_2f3d22fa828809 1724,1727,1739-1740,1749-1750,1752,1763
+  s_a75a21c3efbdc3::t_81cb505b50c9e0 323,326-327,329-330,344,359,361-362
+  s_a75a21c3efbdc3::t_304e458a381ae2 411,665,668-669,674,680,682-684,686,689-698,701,703-711,713,715-720,724-730,734-735,738-740,742,744-745,747-749,752-754,757-759,761,767-772,775,778-779,919-922,933
+  s_a75a21c3efbdc3::t_a1dc6b93446da2 18,2095-2097
+  s_a75a21c3efbdc3::t_b76eb07a820271 345-347,351
+  s_a75a21c3efbdc3::t_b8088c6989dd78 2094
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "5.30.15",
+  "base_commit_sha": "5a865dac6addeac5979baa4892a0abfe9db6b0a9",
+  "prompts": {},
+  "sessions": {
+    "s_a75a21c3efbdc3": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a239d9-d6c6-7bd1-977f-1c12a6b5d927",
+        "model": "deepseek-flash"
+      },
+      "human_author": "jinshuo <jinshuo2@h-partners.com>",
+      "custom_attributes": {
+        "stats_models": {"deepseek-flash":{"additions":264,"deletions":492}},
+        "stats_total_additions": 264,
+        "stats_total_deletions": 492
+      }
+    }
+  }
+}
