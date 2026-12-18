@@ -1,0 +1,47 @@
+Compose初始化上下文与输入法/compose-init-context-capability-dependencies-20261210.md
+  s_634f301f207435::t_7cdb0425867ffd 1-5
+CMP主题字体与文本快排/CMP主题字体与文本快排改动计划-20261218.md
+  s_634f301f207435::t_7cdb0425867ffd 1-402
+Compose初始化上下文与输入法/compose-init-context-risks-after-refactor-20261210.md
+  s_634f301f207435::t_7cdb0425867ffd 1-2419
+Compose初始化上下文与输入法/context-host-capability-refactor-20261209.md
+  s_634f301f207435::t_7cdb0425867ffd 1-262
+Compose初始化上下文与输入法/ime-real-keyboard-20261209.md
+  s_634f301f207435::t_7cdb0425867ffd 1-176
+Compose初始化上下文与输入法/context-risk-matrix-20261214.md
+  s_634f301f207435::t_7cdb0425867ffd 1-511
+OutlinedTextField示例崩溃/material-outlinedtextfield-scroll-crash-20261202.md
+  s_634f301f207435::t_7cdb0425867ffd 1-269
+Compose初始化上下文与输入法/compose-context-risk-two-round-summary-20261214.md
+  s_634f301f207435::t_7cdb0425867ffd 1-516
+Compose初始化上下文与输入法/inputmethod-compose-context-crash-fix-20261203.md
+  s_634f301f207435::t_7cdb0425867ffd 1-416
+国内海外ROM渲染对比/rom-rendering-domestic-vs-overseas-20261201.md
+  s_634f301f207435::t_7cdb0425867ffd 1-243
+Compose初始化上下文与输入法/compose-init-context-risks-before-refactor-20261210.md
+  s_634f301f207435::t_7cdb0425867ffd 1-227
+CMP组件库手工用例问题/CMP组件库手工用例执行问题清单_2026-11-13至2026-11-27.md
+  s_634f301f207435::t_7cdb0425867ffd 1-2005
+Compose初始化上下文与输入法/compose-host-context-fix-change-report-20261210.md
+  s_634f301f207435::t_7cdb0425867ffd 1-592
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "5.30.15",
+  "base_commit_sha": "b106b0acbaf027d7e33825ed2f09a8151c531372",
+  "prompts": {},
+  "sessions": {
+    "s_634f301f207435": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a286b4-9044-7890-b8c3-ab1282e92117",
+        "model": "deepseek-flash"
+      },
+      "human_author": "jinshuo <jinshuo2@h-partners.com>",
+      "custom_attributes": {
+        "stats_models": {"deepseek-flash":{"additions":8043}},
+        "stats_total_additions": 8043
+      }
+    }
+  }
+}
