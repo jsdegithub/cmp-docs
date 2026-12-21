@@ -1,0 +1,24 @@
+三方库MavenRelease检查/maven-release-local-verification-20261221.md
+  s_3f1e39c780d54d::t_2b829c56b25871 161-172
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "5.30.15",
+  "base_commit_sha": "7bcbd18c32552832f7fb2ec3dbd61f47668a58d0",
+  "prompts": {},
+  "sessions": {
+    "s_3f1e39c780d54d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2980f-e7d6-7ff2-b83e-09baaaeb4c16",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "jinshuo <jinshuo2@h-partners.com>",
+      "custom_attributes": {
+        "stats_models": {"deepseek-v4.1-flash":{"additions":12,"deletions":12}},
+        "stats_total_additions": 12,
+        "stats_total_deletions": 12
+      }
+    }
+  }
+}
