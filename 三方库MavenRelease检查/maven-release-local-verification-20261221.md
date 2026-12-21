@@ -163,27 +163,31 @@ room3 额外支持 `TASK_LOCAL_MAVEN` 环境变量，用于在本地验证时显
 
 - 11 个仓库的去重修正已合并进唯一一条 `build: restrict dependency resolution to maven releases` 提交；atomicfu 的两处 release 声明位于不同作用域，不属于相邻重复，保持原单条提交。
 - 所有被修正文件仍至少保留一个 `maven-releases` 入口。
-- `git diff --check` 通过，全部工作树保持 clean。
+- `git diff --check` 通过，全部目标仓库保持 clean。
 - 历史整理前，去重后重新执行了 okio OH Arm64 与 room3 OH Arm64/X64 发布任务，agent-run task `maven-release-okio-dedup-verify`、`maven-release-room3-oh-dedup-verify` 均退出码 0。12 个目标的完整构建证据采集于首轮配置；第二轮只删除了语义相同的重复仓库项，没有改变依赖来源集合。
+
+### 普通仓库形式
+
+原 `worktrees/` 下的 linked worktree 已全部移除。9 个 Kotlin 库直接使用 `repos/<name>` 的普通 clone；3 个 AndroidX 目标从本地对象库重新 clone 为 `repos/androidx-*` 普通仓库，并保留 `datastore`、`room3`、`sqlite` 稀疏检出。每个目标仓库的 `.git` 是目录，`git worktree list` 只显示自身，不再包含 linked worktree。转换只改变工作目录形式，目标分支 commit 未变化。
 
 ## 六、本地提交（每个仓库一条）
 
-| 工作树 | 本地验证分支 | commit |
+| 普通仓库目录 | 本地验证分支 | commit |
 | --- | --- | --- |
-| atomicfu-0.31.0-OH | `maven-release-local-verification` | `84f54730e048` |
-| serialization-1.9.1-OH | `maven-release-local-verification` | `3feb0d2464d5` |
-| coroutines-1.10.2-OH | `maven-release-local-verification` | `11710b352d6f` |
-| okio-3.16.4-OH | `maven-release-local-verification` | `085061aeb69f` |
-| datetime-0.7.1-OH | `maven-release-local-verification` | `02cc6a9b493e` |
-| io-0.9.0-OH | `maven-release-local-verification` | `fd72594f2695` |
-| arrow-2.2.0-OH | `maven-release-local-verification` | `55fc67617b77` |
-| coil-3.3.0-OH | `maven-release-local-verification` | `e01859616664` |
-| haze-1.7.2-1.0.0-OH | `maven-release-local-verification` | `65f0b418b80a` |
-| androidx-datastore-1.3.0-alpha05-OH | `maven-release-local-verification-datastore` | `4a80be1c08ea` |
-| androidx-room3-3.0.0-alpha01-OH | `maven-release-local-verification-room3` | `ce3348d311d8` |
-| androidx-sqlite-2.7.0-alpha01-OH | `maven-release-local-verification-sqlite` | `a27fdcd470be` |
+| `repos/kotlinx-atomicfu-0.31.0` | `maven-release-local-verification` | `84f54730e048` |
+| `repos/kotlinx-serialization-1.9.1` | `maven-release-local-verification` | `3feb0d2464d5` |
+| `repos/kotlinx-coroutines-1.10.2` | `maven-release-local-verification` | `11710b352d6f` |
+| `repos/okio-3.16.4` | `maven-release-local-verification` | `085061aeb69f` |
+| `repos/kotlinx-datetime-0.7.1` | `maven-release-local-verification` | `02cc6a9b493e` |
+| `repos/kotlinx-io-0.9.0` | `maven-release-local-verification` | `fd72594f2695` |
+| `repos/arrow-2.2.0` | `maven-release-local-verification` | `55fc67617b77` |
+| `repos/coil-3.3.0` | `maven-release-local-verification` | `e01859616664` |
+| `repos/haze-1.7.2` | `maven-release-local-verification` | `65f0b418b80a` |
+| `repos/androidx-datastore-1.3.0-alpha05` | `maven-release-local-verification-datastore` | `4a80be1c08ea` |
+| `repos/androidx-room3-3.0.0-alpha01` | `maven-release-local-verification-room3` | `ce3348d311d8` |
+| `repos/androidx-sqlite-2.7.0-alpha01` | `maven-release-local-verification-sqlite` | `a27fdcd470be` |
 
-每个验证分支均以对应低版本 `main-*-OH` 分支或低版本 tag 的 HEAD 为起点，并且相对起点只保留一条构建配置提交；该提交同时包含“限制仓库来源”和“删除重复 release 声明”两项改动。本次历史整理未重新执行构建验证，合并前后每个分支的 tree hash 保持一致，说明代码内容没有变化。所有工作树当前均切换到对应验证分支且保持 clean，均未 push。
+每个验证分支均以对应低版本 `main-*-OH` 分支或低版本 tag 的 HEAD 为起点，并且相对起点只保留一条构建配置提交；该提交同时包含“限制仓库来源”和“删除重复 release 声明”两项改动。本次历史整理未重新执行构建验证，合并前后每个分支的 tree hash 保持一致，说明代码内容没有变化。所有目标仓库均为独立普通 Git 仓库，当前均切换到对应验证分支且保持 clean，均未 push。
 
 ## 七、产物核验
 
