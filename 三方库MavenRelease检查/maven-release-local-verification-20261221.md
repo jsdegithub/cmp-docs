@@ -1,6 +1,6 @@
 # 前 20 条 KMP 三方库低版本 Maven Release 与本地构建验证报告
 
-- **日期**：2026-12-21
+- **日期**：2026-12-21 至 2026-12-22
 - **范围**：三方库文档列表前 20 条
 - **去重规则**：同一库连续出现多个版本时，只处理低版本
 - **源仓库目录**：`/Users/jinshuo/Desktop/Workspace/Third_Libs/maven_release_deps_check`
@@ -18,6 +18,7 @@
 3. 执行 OH Arm64/X64 编译或发布任务；旧版本没有 X64 目标时按实际存在的目标执行。
 4. room3 缺失的 paging/SQLite/annotation/collection/CMP internal 构件已从 Nexus 精确镜像到任务专用本地 Maven，只用于本轮构建验证。
 5. 所有改动仓库均完成 `git diff --check` 和本地 commit，未 push。
+6. 修正首轮机械替换产生的重复 `maven-releases` 声明：直接删除非 release 仓库行，而不是用 release 行覆盖；相关仓库补充了去重提交。
 
 最终状态为 **PASS_WITH_CAVEATS**：
 
@@ -154,24 +155,35 @@ room3 是 12 个目标中唯一因 release 依赖闭包不完整而需要本地�
 
 room3 额外支持 `TASK_LOCAL_MAVEN` 环境变量，用于在本地验证时显式加入任务专用 Maven 目录。未设置该变量时，不会引入本地替代仓库。
 
+### 仓库声明去重修正
+
+首轮把 `maven-public`、`maven-develop`、`maven-inner`、`maven-hw` 机械替换为 `maven-releases`，在部分文件中产生了相邻的重复 `maven-releases` 声明：原 `maven-public` 行被改写成了第二个 `maven-releases`，而不是被删除。
+
+第二轮已改为直接删除非 release 仓库声明，只保留原有的 `maven-releases` 条目；AndroidX 中相邻的相同 repository 块也已一并清理。修正后：
+
+- 11 个工作树新增 `build: remove duplicate maven release repositories` 提交；atomicfu 的两处 release 声明位于不同作用域，不属于相邻重复，无需额外提交。
+- 所有被修正文件仍至少保留一个 `maven-releases` 入口。
+- `git diff --check` 通过，全部工作树保持 clean。
+- 去重后以 okio 作代表重新执行 OH Arm64 发布任务，agent-run task `maven-release-okio-dedup-verify` 退出码 0。12 个目标的完整构建证据采集于首轮配置；第二轮只删除了语义相同的重复仓库项，没有改变依赖来源集合。
+
 ## 六、本地提交
 
 | 工作树 | 本地验证分支 | commit |
 | --- | --- | --- |
 | atomicfu-0.31.0-OH | `maven-release-local-verification` | `84f54730e048` |
-| serialization-1.9.1-OH | `maven-release-local-verification` | `765d961b2f5f` |
-| coroutines-1.10.2-OH | `maven-release-local-verification` | `b02faace7ca2` |
-| okio-3.16.4-OH | `maven-release-local-verification` | `a84237aa3efe` |
-| datetime-0.7.1-OH | `maven-release-local-verification` | `c82ac96a45a3` |
-| io-0.9.0-OH | `maven-release-local-verification` | `f86df571dc1f` |
-| arrow-2.2.0-OH | `maven-release-local-verification` | `bdd16edb53d2` |
-| coil-3.3.0-OH | `maven-release-local-verification` | `9534292e4558` |
-| haze-1.7.2-1.0.0-OH | `maven-release-local-verification` | `856bfa97875b` |
-| androidx-datastore-1.3.0-alpha05-OH | `maven-release-local-verification-datastore` | `272a26a6f44f` |
-| androidx-room3-3.0.0-alpha01-OH | `maven-release-local-verification-room3` | `74b4555aa98b` |
-| androidx-sqlite-2.7.0-alpha01-OH | `maven-release-local-verification-sqlite` | `0f8d858c554e` |
+| serialization-1.9.1-OH | `maven-release-local-verification` | `bcebb4fc7844` |
+| coroutines-1.10.2-OH | `maven-release-local-verification` | `38025a2d7fc3` |
+| okio-3.16.4-OH | `maven-release-local-verification` | `d899fe969b7f` |
+| datetime-0.7.1-OH | `maven-release-local-verification` | `4a5305874921` |
+| io-0.9.0-OH | `maven-release-local-verification` | `42e49e7747f5` |
+| arrow-2.2.0-OH | `maven-release-local-verification` | `18854e8cfe7c` |
+| coil-3.3.0-OH | `maven-release-local-verification` | `a14f115278ea` |
+| haze-1.7.2-1.0.0-OH | `maven-release-local-verification` | `83c0f5cb6682` |
+| androidx-datastore-1.3.0-alpha05-OH | `maven-release-local-verification-datastore` | `4d87d1f12cf9` |
+| androidx-room3-3.0.0-alpha01-OH | `maven-release-local-verification-room3` | `4f9dced1c697` |
+| androidx-sqlite-2.7.0-alpha01-OH | `maven-release-local-verification-sqlite` | `95c035f7c575` |
 
-每个验证分支均以对应低版本 `main-*-OH` 分支或低版本 tag 的 HEAD 为父提交，并在其上保留一条构建配置 commit。所有工作树当前均切换到对应验证分支且保持 clean，均未 push。
+每个验证分支均以对应低版本 `main-*-OH` 分支或低版本 tag 的 HEAD 为起点。除 atomicfu 只有一条构建配置提交外，其余 11 个仓库均在其上保留“限制仓库来源”和“删除重复 release 声明”两条提交。所有工作树当前均切换到对应验证分支且保持 clean，均未 push。
 
 ## 七、产物核验
 
