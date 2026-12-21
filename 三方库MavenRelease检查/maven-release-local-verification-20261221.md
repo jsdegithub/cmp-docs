@@ -164,7 +164,7 @@ room3 额外支持 `TASK_LOCAL_MAVEN` 环境变量，用于在本地验证时显
 - 11 个工作树新增 `build: remove duplicate maven release repositories` 提交；atomicfu 的两处 release 声明位于不同作用域，不属于相邻重复，无需额外提交。
 - 所有被修正文件仍至少保留一个 `maven-releases` 入口。
 - `git diff --check` 通过，全部工作树保持 clean。
-- 去重后以 okio 作代表重新执行 OH Arm64 发布任务，agent-run task `maven-release-okio-dedup-verify` 退出码 0。12 个目标的完整构建证据采集于首轮配置；第二轮只删除了语义相同的重复仓库项，没有改变依赖来源集合。
+- 去重后重新执行了 okio OH Arm64 与 room3 OH Arm64/X64 发布任务，agent-run task `maven-release-okio-dedup-verify`、`maven-release-room3-oh-dedup-verify` 均退出码 0。12 个目标的完整构建证据采集于首轮配置；第二轮只删除了语义相同的重复仓库项，没有改变依赖来源集合。
 
 ## 六、本地提交
 
