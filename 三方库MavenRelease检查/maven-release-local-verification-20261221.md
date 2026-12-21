@@ -25,7 +25,35 @@
 - datastore 的低版本 `1.3.0-alpha05-1.0.0` 在 releases 中已存在，但 CPF monorepo 没有对应源码 tag；本轮使用 `main-094969d9-OH` 当前的 `1.3.0-alpha05-1.1.0` 完成构建，并单独确认低版本 `1.0.0` 的 release POM 存在。
 - haze 的 `v1.7.2-1.0.0` tag 只定义 OH Arm64 目标，没有 `compileKotlinOhosX64` 任务；该低版本以 Arm64 编译通过，当前 `1.1.0` 分支曾额外做过 X64 验证，但不属于本轮目标。
 
-## 二、20 条记录去重结果
+## 二、表格与分支级去重结果
+
+### main-*-OH 分支选择
+
+每个仓库存在多个 `main-*-OH` 分支时，只选择最低版本分支：
+
+| 仓库 | 可选的 `main-*-OH` 分支 | 选择 |
+| --- | --- | --- |
+| atomicfu | `main-0.31.0-OH`、`main-0.33.0-OH` | `main-0.31.0-OH` |
+| kotlinx-serialization | `main-1.9.1-SNAPSHOT-OH`、`main-1.11.0-OH` | `main-1.9.1-SNAPSHOT-OH` |
+| kotlinx.coroutines | `main-1.10.2-OH`、`main-1.11.0-OH` | `main-1.10.2-OH` |
+| okio | `main-3.16.4-OH`、`main-3.17.0-OH` | `main-3.16.4-OH` |
+| kotlinx-datetime | `main-0.7.1-OH`、`main-0.8.0-OH` | `main-0.7.1-OH` |
+| kotlinx-io | `main-0.9.0-OH`、`main-0.9.1-OH` | `main-0.9.0-OH` |
+| arrow | `main-2.2.0-OH`、`main-2.2.3-OH` | `main-2.2.0-OH` |
+| coil | `main-3.3.0-OH`、`main-3.5.0-OH` | `main-3.3.0-OH` |
+| haze | 仅 `main-1.7.2-OH` | `main-1.7.2-OH` |
+| androidx monorepo | `main-094969d9-OH`、`main-de4cda56...-OH` | `main-094969d9-OH` |
+
+AndroidX 两条分支的版本对比：
+
+| 分支 | datastore | room3 | sqlite |
+| --- | --- | --- | --- |
+| `main-094969d9-OH` | 1.3.0-alpha05-1.1.0 | 3.0.0-alpha01-1.1.0 | 2.7.0-alpha01-1.1.0 |
+| `main-de4cda56...-OH` | 1.3.0 | 3.1.0-alpha02 | 2.8.0-alpha02 |
+
+因此 AndroidX 选择 `main-094969d9-OH`。表格前 20 条中重复出现的库，同时按“低版本行”和“低版本 OH 分支”两层规则去重。
+
+### 表格前 20 条去重结果
 
 | 原表序号 | 目标库 | 采用版本 | 构建源码 | maven-releases 根 POM | 结果 |
 | --- | --- | --- | --- | --- | --- |
