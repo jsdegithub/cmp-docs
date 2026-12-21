@@ -158,18 +158,18 @@ room3 额外支持 `TASK_LOCAL_MAVEN` 环境变量，用于在本地验证时显
 
 | 工作树 | 本地验证分支 | commit |
 | --- | --- | --- |
-| atomicfu-0.31.0-OH | `codex/maven-release-local-verification` | `84f54730e048` |
-| serialization-1.9.1-OH | `codex/maven-release-local-verification` | `765d961b2f5f` |
-| coroutines-1.10.2-OH | `codex/maven-release-local-verification` | `b02faace7ca2` |
-| okio-3.16.4-OH | `codex/maven-release-local-verification` | `a84237aa3efe` |
-| datetime-0.7.1-OH | `codex/maven-release-local-verification` | `c82ac96a45a3` |
-| io-0.9.0-OH | `codex/maven-release-local-verification` | `f86df571dc1f` |
-| arrow-2.2.0-OH | `codex/maven-release-local-verification` | `bdd16edb53d2` |
-| coil-3.3.0-OH | `codex/maven-release-local-verification` | `9534292e4558` |
-| haze-1.7.2-1.0.0-OH | `codex/maven-release-local-verification` | `856bfa97875b` |
-| androidx-datastore-1.3.0-alpha05-OH | `codex/maven-release-local-verification-datastore` | `272a26a6f44f` |
-| androidx-room3-3.0.0-alpha01-OH | `codex/maven-release-local-verification-room3` | `74b4555aa98b` |
-| androidx-sqlite-2.7.0-alpha01-OH | `codex/maven-release-local-verification-sqlite` | `0f8d858c554e` |
+| atomicfu-0.31.0-OH | `maven-release-local-verification` | `84f54730e048` |
+| serialization-1.9.1-OH | `maven-release-local-verification` | `765d961b2f5f` |
+| coroutines-1.10.2-OH | `maven-release-local-verification` | `b02faace7ca2` |
+| okio-3.16.4-OH | `maven-release-local-verification` | `a84237aa3efe` |
+| datetime-0.7.1-OH | `maven-release-local-verification` | `c82ac96a45a3` |
+| io-0.9.0-OH | `maven-release-local-verification` | `f86df571dc1f` |
+| arrow-2.2.0-OH | `maven-release-local-verification` | `bdd16edb53d2` |
+| coil-3.3.0-OH | `maven-release-local-verification` | `9534292e4558` |
+| haze-1.7.2-1.0.0-OH | `maven-release-local-verification` | `856bfa97875b` |
+| androidx-datastore-1.3.0-alpha05-OH | `maven-release-local-verification-datastore` | `272a26a6f44f` |
+| androidx-room3-3.0.0-alpha01-OH | `maven-release-local-verification-room3` | `74b4555aa98b` |
+| androidx-sqlite-2.7.0-alpha01-OH | `maven-release-local-verification-sqlite` | `0f8d858c554e` |
 
 每个验证分支均以对应低版本 `main-*-OH` 分支或低版本 tag 的 HEAD 为父提交，并在其上保留一条构建配置 commit。所有工作树当前均切换到对应验证分支且保持 clean，均未 push。
 
