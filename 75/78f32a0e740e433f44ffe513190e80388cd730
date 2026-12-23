@@ -1,0 +1,32 @@
+Compose初始化上下文与输入法/compose-host-context-fix-change-report-20261210.md
+  s_a75a21c3efbdc3::t_206758983b18e2 376
+Compose初始化上下文与输入法/compose-init-context-risks-after-refactor-20261210.md
+  s_a75a21c3efbdc3::t_dcb5f3ed7584fe 25,344,643,740,815,822,826-827,925,1186,1548-1549,1564-1565,1731,1925,1952,1965,1968-1969
+  s_a75a21c3efbdc3::t_4e5590c033b1dc 4,253,2090
+  s_a75a21c3efbdc3::t_206758983b18e2 410,924,1470,1482,2003,2021
+  s_a75a21c3efbdc3::t_e0755340f94c2b 356-363
+Compose初始化上下文与输入法/输入法修复方案.md
+  s_a75a21c3efbdc3::t_c604853e9c0acc 3-12
+  s_a75a21c3efbdc3::t_6aab658c4c68aa 1-2,13-195,207-2206
+  s_a75a21c3efbdc3::t_b09e0e577367df 196-206
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "5.30.15",
+  "base_commit_sha": "7578f32a0e740e433f44ffe513190e80388cd730",
+  "prompts": {},
+  "sessions": {
+    "s_a75a21c3efbdc3": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a239d9-d6c6-7bd1-977f-1c12a6b5d927",
+        "model": "deepseek-flash"
+      },
+      "human_author": "jinshuo <jinshuo2@h-partners.com>",
+      "custom_attributes": {
+        "stats_models": {"deepseek-flash":{"additions":10}},
+        "stats_total_additions": 10
+      }
+    }
+  }
+}
