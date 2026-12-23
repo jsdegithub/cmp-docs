@@ -373,7 +373,7 @@ error: unsupported
 reason: share_capability_unavailable
 ```
 
-可用时直接复用 Environment 已解析的 `abilityContext`，不再进行第二次 Context 强转。
+可用时直接复用 Environment 已解析的 `uiAbilityContext`，不再进行第二次 Context 强转。
 
 #### `AccessibilityStateManager.ets`
 

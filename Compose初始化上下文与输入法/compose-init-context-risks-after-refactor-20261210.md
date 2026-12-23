@@ -1,7 +1,7 @@
 # Compose 初始化 Context 能力风险与修复方案（重构后）
 
 > 分析基线：`ce1636abe6d38217d38802b87fbec00bdc63af9a`
-> 对照修复：`d8002b49a19359341a0a848f7c77f4e7a7846425`（`fix/keyboard-crash-2`）
+> 对照修复：`90b49f63500d80b59d55d9ed569186dee4089a4d`（`fix/keyboard-crash-2`）
 > 配套样例：`30dc7d33fbc68325c3ee970cd8ff86e10158c00b`（`develop`）
 > 日期：2026-12-18
 > 范围：`Compose` 页面从 `aboutToAppear()` 到首帧前的宿主初始化、服务创建和 Controller 注册
@@ -22,7 +22,7 @@
 
 - 红色：旧方案的错误假设、失败路径或错误结果；
 - 绿色：修复后的正常路径；
-- 橙色：条件分支、降级或仍需关注的状态。
+- 橙色：条件分支、回退或仍需关注的状态。
 
 ## 1. 结论
 
@@ -250,7 +250,7 @@ Panel 初始化；绕过之后，WindowStage、Density 和 Camera 又会继续�
 - 4.12-4.13 是服务依赖边界和 Context 来源问题。
 
 本章代码均为对应提交的源码摘录：“改动前代码”取自 `ce1636abe6d3`，新架构代码取自
-`d8002b49a193`。代码块中的注释会标明省略的日志或无关分支；关键判断、参数、调用顺序和失败
+`90b49f63500d`。代码块中的注释会标明省略的日志或无关分支；关键判断、参数、调用顺序和失败
 处理均与源码保持一致。
 
 ### 4.1 R1：入口强转不代表运行时检查
@@ -341,7 +341,7 @@ flowchart TD
     E --> G["createComposeHostEnvironment()"]
     F --> G
     G --> H["HostContext 安全探测<br/>基础字段与平台能力契约"]
-    H --> K["生成固定 8 项能力状态<br/>supported / degraded / unsupported"]
+    H --> K["生成固定 8 项能力状态<br/>supported / unsupported"]
     K --> N["发布统一 Capability Snapshot"]
     N --> L["ArkTS 服务只查询能力<br/>不再读取类型专属字段"]
     N --> M["Kotlin 与 UI 读取同一份状态<br/>入口展示与实际调用保持一致"]
@@ -353,24 +353,16 @@ flowchart TD
 
 #### 4.1.4 新旧架构的优缺点
 
-| 对比维度 | 原方案优点 | 原方案缺点 | Environment 优点 | Environment 的限制与代价 |
-| --- | --- | --- | --- | --- |
-| Context 边界 | 只支持单一 UIAbility 时链路短，服务拿到对象即可使用，没有额外抽象层 | `as` 不验证真实类型；多个模块还会重新获取 Context，错误对象会扩散到全部下游 | 入口只保留真实 `common.Context`；基础字段和专属对象统一探测，由 Environment 管理 | 初始化多一层对象；兼容 `getContext()` 回退仍然存在，Context 来源风险没有彻底消失 |
-| 能力判断 | 在能力固定、对象类型明确的 UIAbility 中无需额外判断，代码直接 | 缺失字段往往到具体服务访问时才暴露；无法提前区分不支持、就绪和调用失败 | 用显式状态和 `reasonCode` 描述能力；按字段和平台契约探测，例如交互式权限可覆盖全部 UI 扩展类型 | 需要维护能力规则；探测结果只证明调用前提满足，系统仍要做最终校验 |
-| 服务依赖 | 服务直接调用 Context API，样板代码少，调试路径直观 | 服务强耦合 `UIAbilityContext`，一种新 Context 可能要修改多个服务，也难以用替身测试 | 服务依赖 Environment 和能力，弱化 Context 类型耦合；ArkTS、Kotlin 和 UI 使用同一状态 | 每次执行前都要读取最新能力，不能长期缓存；服务必须遵守 `supported` 等状态约定，否则门禁会失效 |
-| 非核心能力 | 不需要额外接口，旧代码只按 UIAbility 假设调用 | 输入法、扩展专属能力无法通过统一协议进入快照 | 只暴露固定 8 项核心能力，不增加公共接入 API | 新增宿主专属能力时仍需单独设计；当前版本明确不提供这类扩展能力 |
-| 动态变化 | Context 生命周期稳定且能力不变时没有额外订阅和消息开销 | 旧方案没有统一的能力降级回写 | 配置变化和监听注册失败可以在内部更新能力并重发快照 | 不再提供 Adapter 驱动的动态状态；若后续需要，应作为独立特性设计 |
-| 失败处理 | 只记录日志的实现简单，不会因能力状态更新影响主流程 | 失败被静默吞掉；UI 仍展示入口，用户点击后才发现不可用，问题排查只能翻日志 | 注册失败会回写 `degraded`、`reasonCode` 并重发快照，业务可以立即禁用入口 | 增加状态和协议复杂度；调用方必须真正检查状态；回写状态只能暴露问题，不能自动恢复缺失能力 |
+| 对比维度 | 原方案缺点 | Environment 优点 |
+| --- | --- | --- |
+| Context 边界 | `as` 不验证真实类型；多个模块还会重新获取 Context，错误对象会扩散到全部下游 | 入口只保留真实 `common.Context`；基础字段和专属对象统一探测，由 Environment 管理 |
+| 能力判断 | 缺失字段往往到具体服务访问时才暴露；无法提前区分不支持、就绪和调用失败 | 用显式状态和 `reasonCode` 描述能力；按字段和平台契约探测，例如交互式权限可覆盖全部 UI 扩展类型 |
+| 服务依赖 | 服务强耦合 `UIAbilityContext`，一种新 Context 可能要修改多个服务，也难以用替身测试 | 服务依赖 Environment 和能力，弱化 Context 类型耦合；ArkTS、Kotlin 和 UI 使用同一状态 |
+| 非核心能力 | 输入法、扩展专属能力无法通过统一协议进入快照 | 只暴露固定 8 项核心能力，不增加公共接入 API |
+| 动态变化 | 旧方案没有统一的能力状态回写 | 配置变化和监听注册失败可以在内部更新能力并重发快照 |
+| 失败处理 | 失败被静默吞掉；UI 仍展示入口，用户点击后才发现不可用，问题排查只能翻日志 | 注册失败会回写 `unsupported`、`reasonCode` 并重发快照，业务可以立即禁用入口 |
 
 #### 4.1.5 核心代码对照
-
-下面逐项给出代码，目的不是证明“新代码更长就更正确”，而是看清每个取舍对应的实现：
-
-1. 先给出原方案的核心代码；
-2. 再给出新架构的核心代码；
-3. 最后说明旧方案保留了哪些简单性、付出了什么代价，新架构获得了什么、又增加了哪些成本。
-
-示例省略了日志和与对比无关的分支。
 
 **1. Context 边界：入口只传 `common.Context`，由 Environment 统一持有**
 
@@ -415,7 +407,7 @@ readonly context: common.Context;
 
 this.context = context;
 this.windowStage = getWindowStage(context);
-this.abilityContext = asUIAbilityContext(context);
+this.uiAbilityContext = asUIAbilityContext(context);
 ```
 
 这样 `context` 始终是平台传进来的真实对象；没有某项 Ability 能力时只得到
@@ -648,7 +640,7 @@ if (environment.isCapabilitySupported('accessibility')) {
     (): void => {
       environment.updateCapability(
         'accessibility',
-        ComposeHostCapabilityState.DEGRADED,
+        ComposeHostCapabilityState.UNSUPPORTED,
         'accessibility_listener_registration_failed',
       );
     },
@@ -745,7 +737,7 @@ flowchart TD
 确定的内部变化发生时更新能力：
 
 1. `updateConfiguration()` 更新 `configuration`；
-2. Accessibility、ApplicationEnvironment、WindowStage 监听注册失败时回写 `degraded`；
+2. Accessibility、ApplicationEnvironment、WindowStage 监听注册失败时回写 `unsupported`；
 3. 已绑定的 Messenger 会收到重新序列化的完整快照。
 
 ```typescript
@@ -820,19 +812,19 @@ try {
 } catch (e) {
   environment.updateCapability(
     'applicationEnvironment',
-    ComposeHostCapabilityState.DEGRADED,
+    ComposeHostCapabilityState.UNSUPPORTED,
     'application_environment_listener_registration_failed',
   );
 }
 ```
 
 Accessibility 监听失败和 WindowStage 监听失败也使用同一方式分别回写
-`accessibility=degraded`、`window=degraded`。状态变化会重新发布快照，UI 可以据此隐藏或禁用
+`accessibility=unsupported`、`window=unsupported`。状态变化会重新发布快照，UI 可以据此隐藏或禁用
 入口，而不是等到用户点击后才发现失败。
 
 **取舍**：原方案只写日志，代码简单且不阻断启动，但属于静默失败；新方案增加状态回写，让 UI 和
-调用方能提前处理，代价是更多状态分支和消费方约束。能力被标记为 `degraded` 只表示“部分失败
-已被看见”，并不会自动恢复缺失能力。
+调用方能提前处理，代价是更多状态分支和消费方约束。能力被标记为 `unsupported` 表示当前
+快照不能完整使用该能力，`reasonCode` 会保留具体失败原因，并不会自动恢复缺失能力。
 
 因此不能说原方案一无是处：**如果 Compose 永远只运行在能力完整的 UIAbility 中，原方案更短、
 更直接、运行时开销更小。** 但当前 Compose 要运行在输入法、UI 扩展、共享扩展和未来包装
@@ -929,8 +921,8 @@ flowchart TD
     B["UIContext<br/>页面与节点操作"] --> D
     D --> E["共享 Context<br/>resourceManager / 目录 / applicationInfo"]
     D --> F["ConfigurationProvider<br/>配置统一入口"]
-    D --> G["windowStage 和 abilityContext<br/>可选字段"]
-    D --> H["Capability Snapshot<br/>supported / degraded / unsupported"]
+    D --> G["windowStage 和 uiAbilityContext<br/>可选字段"]
+    D --> H["Capability Snapshot<br/>supported / unsupported"]
     E --> I["AppIcon / 通用 Context 服务"]
     F --> J["Density"]
     G --> K["Window / Keyboard / Share"]
@@ -1191,7 +1183,7 @@ flowchart TD
     F --> H{"配置字段是否完整？"}
     G --> H
     H -->|"完整"| I["使用当前 Host 的真实配置"]
-    H -->|"缺失或 degraded"| J["fp2px/vp2px ratio<br/>fontScale=1 / colorMode=-1"]
+    H -->|"缺失或 unsupported"| J["fp2px/vp2px ratio<br/>fontScale=1 / colorMode=-1"]
     I --> K["所有 Compose 实例使用各自 Environment"]
     J --> K
     L["旧 getContext(this)<br/>7 个隐式来源"] -. "已移除" .-> E
@@ -1475,7 +1467,7 @@ flowchart TD
 
 **修复方案**
 
-SystemShareProxy 改为接收 Environment。每次 `compose.share:show` 都重新读取 `share` 能力；只有 supported 时才使用 Environment 已解析的 `abilityContext`。Kotlin ShareManager 的 `isShareAvailable()` 和 `shareMultiple()` 也读取同一能力快照，因此 UI 和实际调用不会分叉。
+SystemShareProxy 改为接收 Environment。每次 `compose.share:show` 都重新读取 `share` 能力；只有 supported 时才使用 Environment 已解析的 `uiAbilityContext`。Kotlin ShareManager 的 `isShareAvailable()` 和 `shareMultiple()` 也读取同一能力快照，因此 UI 和实际调用不会分叉。
 
 修复后流程：
 
@@ -1487,7 +1479,7 @@ flowchart TD
     B -->|"是"| E["发送 compose.share:show"]
     E --> F["SystemShareProxy 再次检查 Environment"]
     F -->|"否"| G["返回 share_capability_unavailable"]
-    F -->|"是"| H["使用 Environment.abilityContext 调用 ShareKit"]
+    F -->|"是"| H["使用 Environment.uiAbilityContext 调用 ShareKit"]
 
     classDef fixed fill:#E8F5E9,stroke:#2E7D32,color:#1B5E20
     class A,B,C,D,E,F,G,H fixed
@@ -1553,8 +1545,8 @@ flowchart TD
 Skia 不再自行创建 AccessibilityStateManager。`ComposeMessengerServices` 在每个 Host 中只创建一个实例，并且只在 `accessibility=supported` 时创建。WindowStage 和 Accessibility 都注册到同一个 ComponentLifecycle，由 lifecycle 统一调用销毁；MessengerServices 不再重复调用 `aboutToDisappear()`。ApplicationContext 的 `environment` 回调也只由 ComposeComponentHost 注册一次。
 
 注册失败也不再只写日志：Accessibility 主监听注册失败时回写
-`accessibility=degraded`；ApplicationContext 的 `environment` 注册失败时回写
-`applicationEnvironment=degraded`。两项都会带 `reasonCode` 并重发快照，业务不会把“部分可用”
+`accessibility=unsupported`；ApplicationContext 的 `environment` 注册失败时回写
+`applicationEnvironment=unsupported`。两项都会带 `reasonCode` 并重发快照，业务不会把“部分失效”
 误认为完整可用。
 
 修复后流程：
@@ -1569,8 +1561,8 @@ flowchart TD
     D --> F
     E --> G["Host.onDisappear 统一退订"]
     F --> H["服务只置空引用，不重复销毁"]
-    C -. "注册失败" .-> I["accessibility = degraded<br/>重发快照"]
-    E -. "注册失败" .-> J["applicationEnvironment = degraded<br/>重发快照"]
+    C -. "注册失败" .-> I["accessibility = unsupported<br/>重发快照"]
+    E -. "注册失败" .-> J["applicationEnvironment = unsupported<br/>重发快照"]
 
     classDef fixed fill:#E8F5E9,stroke:#2E7D32,color:#1B5E20
     classDef caution fill:#FFF4E5,stroke:#EF6C00,color:#8A4B08
@@ -1736,7 +1728,7 @@ applicationEnvironment
 ```
 
 ArkTS 服务在真正执行前查询 Environment；Kotlin 解析完整快照并保存为 Compose State。
-`supported` 正常执行，`degraded` 使用默认值或替代路径，`unsupported` 不执行。Environment
+`supported` 正常执行，`unsupported` 不调用完整能力；能够回退的服务使用默认值或替代路径。Environment
 只允许配置更新和监听失败回写内部已知能力，不接受宿主自定义名称。
 
 能力快照覆盖 Window、Share、Camera、Accessibility、ApplicationEnvironment、Locale 等业务能力；
@@ -1930,7 +1922,7 @@ flowchart TD
     E --> G["createComposeHostEnvironment()"]
     G --> H["安全提取基础字段<br/>bundleName / applicationContext / windowStage / config"]
     G --> I["按平台契约判断<br/>share / launcher / 权限 / camera / accessibility"]
-    H --> K["生成固定 8 项能力状态<br/>supported / degraded / unsupported"]
+    H --> K["生成固定 8 项能力状态<br/>supported / unsupported"]
     I --> K
     K --> L["创建 ComposeHostEnvironment"]
     L --> M["初始化 ComposeMessengerServices"]
@@ -1957,8 +1949,7 @@ flowchart TD
     D --> F{"请求的能力状态"}
     E --> F
     F -->|"supported"| G["执行系统 API<br/>系统仍做最终权限校验"]
-    F -->|"degraded"| H["使用默认值、缓存或替代路径"]
-    F -->|"unsupported"| I["不执行<br/>跳过或返回明确不可用"]
+    F -->|"unsupported"| I["不执行完整能力<br/>跳过、禁用或使用默认回退"]
 
     J["配置变化或监听注册失败"] --> K["Environment.updateCapability()"]
     K --> L["替换固定能力状态"]
@@ -1971,11 +1962,11 @@ flowchart TD
     class J caution
 ```
 
-能力状态只有三种：
+能力状态只有两种：
 
 - `supported`：当前宿主满足调用前提，可以进入正常路径；
-- `degraded`：已有能力不完整，只能走默认值或替代路径；
-- `unsupported`：当前 Context 不具备该能力，不能调用。
+- `unsupported`：当前快照下不能完整使用该能力，应跳过调用或禁用入口；具体原因由 `reasonCode`
+  记录，后续若拿到新的配置或状态，可以重新变为 `supported`。
 
 `supported` 也不代表权限已授予，系统仍会检查权限声明和用户授权。
 
@@ -2009,7 +2000,7 @@ flowchart TD
 2. getHostContext() 返回 InputMethodExtensionContext。
 3. createComposeHostEnvironment 安全读取 applicationInfo、applicationContext、config：
    - windowStage = undefined
-   - abilityContext = undefined
+   - uiAbilityContext = undefined
 4. 生成能力状态：
    - configuration = supported
    - window = unsupported
@@ -2027,7 +2018,7 @@ flowchart TD
 ```text
 1. EntryAbility 创建窗口并加载 Compose 页面。
 2. getHostContext() 返回 UIAbilityContext。
-3. Environment 安全读取 windowStage、abilityContext、config。
+3. Environment 安全读取 windowStage、uiAbilityContext、config。
 4. 生成能力状态：
    - configuration = supported
    - window = supported
@@ -2096,7 +2087,7 @@ FormEdit 等 UIExtensionContext。区别只在于每类宿主真正具备的平�
 
 ### 7.1 最终验证结果
 
-最终修复提交为 `d8002b49a19359341a0a848f7c77f4e7a7846425`，样例提交为
+最终修复提交为 `90b49f63500d80b59d55d9ed569186dee4089a4d`，样例提交为
 `30dc7d33fbc68325c3ee970cd8ff86e10158c00b`。本次只保留 Context 崩溃修复所需的内部能力模型，
 不再导出或透传公共 Adapter API。
 
