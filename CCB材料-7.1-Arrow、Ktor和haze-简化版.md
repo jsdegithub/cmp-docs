@@ -8,7 +8,7 @@
 
 ### 1 议题
 
-提请 CCB 按“非问题”处理：心跳应答类型错误来自我方低版本 Ktor 3.3.3 的 Curl 引擎（对应上游缺陷）；我方新版本（Ktor 3.5.1）已随上游修复解决。低版本不修改上游源码。
+提请 CCB 按“非问题”处理：心跳应答类型错误来自我方低版本 Ktor 3.3.3（上游 3.3.3 的鸿蒙化版本）的 Curl 引擎，鸿蒙适配未引入该缺陷；我方新版本 3.5.1（上游 3.5.1 的鸿蒙化版本）已随上游修复解决。低版本不修改上游源码。
 
 ### 2 问题背景与现象
 
@@ -27,7 +27,7 @@
 - 但 Ktor 3.3.3 的 Curl 引擎把应答帧类型误标成 Ping（内容仍是 ping-0），即“内容是 Pong 该有的、类型却是 Ping”；
 - 后果：客户端靠“收到 Pong”来判断连接是否存活，收到的是 Ping 就会误判为超时，可能触发不必要的重连。
 
-根因位于 Curl 引擎的心跳应答处理（[上游代码](https://github.com/ktorio/ktor/blob/3.3.3/ktor-client/ktor-client-curl/desktop/src/io/ktor/client/engine/curl/internal/CurlWebSocketResponseBody.kt#L68-L70)：`incoming.trySend(Frame.Ping(data = buffer))`），上游与鸿蒙分支代码一致；3.5.1 已改为按应答类型返回 `Frame.Pong`。
+根因位于 Curl 引擎的心跳应答处理（[上游代码](https://github.com/ktorio/ktor/blob/3.3.3/ktor-client/ktor-client-curl/desktop/src/io/ktor/client/engine/curl/internal/CurlWebSocketResponseBody.kt#L68-L70)：`incoming.trySend(Frame.Ping(data = buffer))`），上游与鸿蒙分支（即上游对应版本的鸿蒙化）代码一致；3.5.1 已改为按应答类型返回 `Frame.Pong`。
 
 **核心代码对比（修复前 / 修复后）**
 
@@ -53,18 +53,20 @@
 
 - 2026-11-18：同一台鸿蒙模拟器上，Kotlin 2.2 + Ktor 3.3.3 首轮失败，Kotlin 2.4 + Ktor 3.5.1 三轮通过。
 - 2026-12-09：鸿蒙（3.3.3-1.1.0-07）与 macOS 官方 3.3.3 在 ARM64 环境跑同一用例，均首轮失败；仅改正应答类型后两端均通过三轮；恢复原版后均再次失败。
-- 结论：成败只取决于应答帧类型，与鸿蒙适配无关，对应的上游版本即存在该缺陷。
+- 结论：成败只取决于应答帧类型，与鸿蒙适配无关，上游 3.3.3（我方 3.3.3 对标的上游版本）即存在该缺陷。
 
 ### 6 解决方案与处理申请
 
+注：我方版本为上游版本的鸿蒙化（OH）适配版本，版本号与上游一一对标。
+
 | 项目 | 版本 |
 |---|---|
-| 上游缺陷版本 | 对应的上游版本 |
-| 上游修复版本 | 对应的上游版本（已包含修复，记录见 [KTOR-8767](https://youtrack.jetbrains.com/issue/KTOR-8767) / [PR #5274](https://github.com/ktorio/ktor/pull/5274/files)） |
-| 我方低版本（存在缺陷） | Ktor 3.3.3 |
-| 我方新版本（已解决） | Ktor 3.5.1（最新版，鸿蒙环境实测：Kotlin 2.4 + Ktor 3.5.1 三轮通过） |
+| 上游缺陷版本 | 上游 3.3.3 |
+| 上游修复版本 | 上游 3.5.1（已包含上游修复，记录见 [KTOR-8767](https://youtrack.jetbrains.com/issue/KTOR-8767) / [PR #5274](https://github.com/ktorio/ktor/pull/5274/files)） |
+| 我方低版本（存在缺陷） | Ktor 3.3.3（上游 3.3.3 的鸿蒙化版本） |
+| 我方新版本（已解决） | Ktor 3.5.1（上游 3.5.1 的鸿蒙化版本，最新版；鸿蒙环境实测：Kotlin 2.4 + Ktor 3.5.1 三轮通过） |
 
-**处理结论**：该缺陷存在于我方低版本 Ktor 3.3.3（对应上游缺陷），我方新版本 3.5.1 已随上游修复解决，鸿蒙环境实测通过。低版本不修改上游源码，**申请按“非问题”处理**。在 README_OH 的“遗留问题”中说明并附上游修复记录（[KTOR-8767](https://youtrack.jetbrains.com/issue/KTOR-8767) / [PR #5274](https://github.com/ktorio/ktor/pull/5274/files)），供开发者按需自行修改；如需在低版本修复，可参照上游修复实现将心跳应答按 Pong 帧返回。
+**处理结论**：该缺陷存在于我方低版本 Ktor 3.3.3（上游 3.3.3 的鸿蒙化版本），我方新版本 3.5.1（上游 3.5.1 的鸿蒙化版本）已随上游修复解决，鸿蒙环境实测通过。低版本不修改上游源码，**申请按“非问题”处理**。在 README_OH 的“遗留问题”中说明并附上游修复记录（[KTOR-8767](https://youtrack.jetbrains.com/issue/KTOR-8767) / [PR #5274](https://github.com/ktorio/ktor/pull/5274/files)），供开发者按需自行修改；如需在低版本修复，可参照上游修复实现将心跳应答按 Pong 帧返回。
 
 ---
 
@@ -76,7 +78,7 @@
 
 ### 1 议题
 
-提请 CCB 按“非问题”处理：漏报来自我方低版本 Arrow 2.2.0 的跨平台代码（对应上游缺陷）；我方新版本（Arrow 2.2.3）已随上游修复解决。低版本不修改上游源码。
+提请 CCB 按“非问题”处理：漏报来自我方低版本 Arrow 2.2.0（上游 2.2.0 的鸿蒙化版本）的跨平台代码，鸿蒙适配未引入该缺陷；我方新版本 2.2.3（上游 2.2.3 的鸿蒙化版本）已随上游修复解决。低版本不修改上游源码。
 
 ### 2 问题背景与现象
 
@@ -95,7 +97,7 @@
 - 但 Arrow 2.2.0 的 `zipOrAccumulate` 分两层嵌套调用：内层（第 9、10 项）先报错返回，外层还没来得及把已记录的第 1 项错误汇总进去，导致漏报第 1 项；
 - 后果：业务能识别校验失败，但只提示第 10 项；用户修正第 10 项再次提交后，才会看到第 1 项的错误。
 
-根因位于 `zipOrAccumulate`（[上游](https://github.com/arrow-kt/arrow/blob/2.2.0/arrow-libs/core/arrow-core-high-arity/src/commonMain/kotlin/arrow/core/raise/RaiseAccumulate.kt#L52-L68)与[鸿蒙分支](https://gitcode.com/CPF-KMP-CMP/arrow/blob/main-2.2.0-OH/arrow-libs/core/arrow-core-high-arity/src/commonMain/kotlin/arrow/core/raise/RaiseAccumulate.kt#L52-L68)代码一致）；2.2.3 改用 `accumulate` + `accumulating` 把十项校验放进同一份错误列表，逐项执行、失败即记录并继续，一次返回全部错误。
+根因位于 `zipOrAccumulate`（[上游](https://github.com/arrow-kt/arrow/blob/2.2.0/arrow-libs/core/arrow-core-high-arity/src/commonMain/kotlin/arrow/core/raise/RaiseAccumulate.kt#L52-L68)与[鸿蒙分支](https://gitcode.com/CPF-KMP-CMP/arrow/blob/main-2.2.0-OH/arrow-libs/core/arrow-core-high-arity/src/commonMain/kotlin/arrow/core/raise/RaiseAccumulate.kt#L52-L68)（即上游对应版本的鸿蒙化）代码一致）；2.2.3 改用 `accumulate` + `accumulating` 把十项校验放进同一份错误列表，逐项执行、失败即记录并继续，一次返回全部错误。
 
 **核心代码对比（修复前 / 修复后）**
 
@@ -135,18 +137,20 @@
 
 - 2026-12-29 三端复测：Android、iOS 使用官方 Arrow 2.2.0，与鸿蒙一样漏报第 1 项；仅替换十项校验实现后，三端均返回第 1、10 两项错误；恢复原版后均再次漏报。
 - [上游 issue #3873](https://github.com/arrow-kt/arrow/issues/3873) 有同样漏报记录；鸿蒙示例使用 2.2.3 后通过场景 6。
-- 结论：与鸿蒙适配无关，对应的上游版本即存在该缺陷。
+- 结论：与鸿蒙适配无关，上游 2.2.0（我方 2.2.0 对标的上游版本）即存在该缺陷。
 
 ### 6 解决方案与处理申请
 
+注：我方版本为上游版本的鸿蒙化（OH）适配版本，版本号与上游一一对标。
+
 | 项目 | 版本 |
 |---|---|
-| 上游缺陷版本 | 对应的上游版本 |
-| 上游修复版本 | 对应的上游版本（已包含修复，记录见 [PR #3874](https://github.com/arrow-kt/arrow/pull/3874/files) / [issue #3873](https://github.com/arrow-kt/arrow/issues/3873)） |
-| 我方低版本（存在缺陷） | Arrow 2.2.0 |
-| 我方新版本（已解决） | Arrow 2.2.3（鸿蒙示例实测通过场景 6） |
+| 上游缺陷版本 | 上游 2.2.0 |
+| 上游修复版本 | 上游 2.2.3（已包含上游修复，记录见 [PR #3874](https://github.com/arrow-kt/arrow/pull/3874/files) / [issue #3873](https://github.com/arrow-kt/arrow/issues/3873)） |
+| 我方低版本（存在缺陷） | Arrow 2.2.0（上游 2.2.0 的鸿蒙化版本） |
+| 我方新版本（已解决） | Arrow 2.2.3（上游 2.2.3 的鸿蒙化版本，鸿蒙示例实测通过场景 6） |
 
-**处理结论**：该缺陷存在于我方低版本 Arrow 2.2.0（对应上游缺陷），我方新版本 2.2.3 已随上游修复解决，鸿蒙示例实测通过。低版本不修改上游源码，**申请按“非问题”处理**。在 README_OH 的“遗留问题”中说明并附上游修复记录（[PR #3874](https://github.com/arrow-kt/arrow/pull/3874/files) / [issue #3873](https://github.com/arrow-kt/arrow/issues/3873)），供开发者按需自行修改；如需在低版本修复，可参照上游修复实现让十项校验共用同一份错误列表。
+**处理结论**：该缺陷存在于我方低版本 Arrow 2.2.0（上游 2.2.0 的鸿蒙化版本），我方新版本 2.2.3（上游 2.2.3 的鸿蒙化版本）已随上游修复解决，鸿蒙示例实测通过。低版本不修改上游源码，**申请按“非问题”处理**。在 README_OH 的“遗留问题”中说明并附上游修复记录（[PR #3874](https://github.com/arrow-kt/arrow/pull/3874/files) / [issue #3873](https://github.com/arrow-kt/arrow/issues/3873)），供开发者按需自行修改；如需在低版本修复，可参照上游修复实现让十项校验共用同一份错误列表。
 
 ---
 
