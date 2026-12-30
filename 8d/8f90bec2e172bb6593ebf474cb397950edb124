@@ -1,0 +1,49 @@
+KMP三方库鸿蒙可行性/moko-permissions与Kamera鸿蒙可行性分析-20261224.md
+  s_f460e48f5580bd::t_e7fb45c9b984b4 1-2,9-36,38-165,167-195
+  s_f460e48f5580bd::t_0113cc3ded1a67 3-8
+  s_f460e48f5580bd::t_8632e0a9bb2097 37,166
+Compose初始化上下文与输入法/direct-context-check-refactor-plan-20261221.md
+  s_a75a21c3efbdc3::t_1e56c912fe6a28 1-4,7-12,14-229,231-241,243,261-281,288-332,334,336-348
+  s_a75a21c3efbdc3::t_b00a3e63313693 13,230
+  s_a75a21c3efbdc3::t_71145ae4cd3433 418
+  s_a75a21c3efbdc3::t_7afbf599b7ba6a 5,364
+  s_a75a21c3efbdc3::t_bec0df175a0ab7 242,244-251,255-260,282-284,287,333,335,358-359
+  s_a75a21c3efbdc3::t_1d05f75bf2d7ce 360
+  s_a75a21c3efbdc3::t_e29602e9d62559 252-254,285-286
+  s_a75a21c3efbdc3::t_ab973d7c359eb5 6,350,352,361-363,365-417,419-422
+  s_a75a21c3efbdc3::t_37ee909210c601 349,351,353-357
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "5.30.16",
+  "base_commit_sha": "8d8f90bec2e172bb6593ebf474cb397950edb124",
+  "prompts": {},
+  "sessions": {
+    "s_a75a21c3efbdc3": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a239d9-d6c6-7bd1-977f-1c12a6b5d927",
+        "model": "deepseek-flash"
+      },
+      "human_author": "jinshuo <jinshuo2@h-partners.com>",
+      "custom_attributes": {
+        "stats_models": {"deepseek-flash":{"additions":478,"deletions":56}},
+        "stats_total_additions": 478,
+        "stats_total_deletions": 56
+      }
+    },
+    "s_f460e48f5580bd": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a613-17dd-78a2-a67c-86d384cb4232",
+        "model": "deepseek-flash"
+      },
+      "human_author": "jinshuo <jinshuo2@h-partners.com>",
+      "custom_attributes": {
+        "stats_models": {"deepseek-flash":{"additions":200,"deletions":5}},
+        "stats_total_additions": 200,
+        "stats_total_deletions": 5
+      }
+    }
+  }
+}
