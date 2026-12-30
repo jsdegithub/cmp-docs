@@ -1,0 +1,42 @@
+CCB材料-7.1-Arrow和Ktor-简化版.md
+  s_7af4b08a27f90b::t_b28ba706363d65 17-20,84-87
+  s_7af4b08a27f90b::t_34f7eee204724a 9,60-63,65,77,142-144,147
+  s_7af4b08a27f90b::t_64e7593c4a3769 1-8,10,12,14,22,48-49,51-53,55,57,64,66-76,80,82,88,90,130-131,133-135,137,139,146
+  s_7af4b08a27f90b::t_5cd32a63c25305 54,136
+  s_7af4b08a27f90b::t_26b7b04a37eece 30-45,97-126
+  s_7af4b08a27f90b::t_76737126b73a8a 21,23-29,46-47,50,56,58-59,89,91-96,127-129,132,138,140-141
+  s_7af4b08a27f90b::t_01a1b7f75af514 11,13,15-16,78-79,81,83
+  s_7af4b08a27f90b::t_1248f1074183cc 145
+haze组件2.4统一渲染点击按钮闪退-CCB材料-简化版.md
+  s_7af4b08a27f90b::t_01a1b7f75af514 11,13-15
+  s_7af4b08a27f90b::t_26b7b04a37eece 29-58
+  s_7af4b08a27f90b::t_76737126b73a8a 19,21-28,59-60,65,68,71,73-75,78,82
+  s_7af4b08a27f90b::t_64e7593c4a3769 1-10,12,16-18,20,61-64,66-67,69-70,72,79,81,83-86
+  s_7af4b08a27f90b::t_1248f1074183cc 76-77,80
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "5.30.16",
+  "base_commit_sha": "1a51d05af58e1db829bf3f5d9af55090f157be08",
+  "prompts": {},
+  "humans": {
+    "h_12d23a9b5499ac": {
+      "author": "jinshuo <jinshuo2@h-partners.com>"
+    }
+  },
+  "sessions": {
+    "s_7af4b08a27f90b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c481-6860-7da0-b41e-113542c75f0a",
+        "model": "deepseek-v4-flash"
+      },
+      "human_author": "jinshuo <jinshuo2@h-partners.com>",
+      "custom_attributes": {
+        "stats_models": {"deepseek-v4-flash":{"additions":298,"deletions":65}},
+        "stats_total_additions": 298,
+        "stats_total_deletions": 65
+      }
+    }
+  }
+}
