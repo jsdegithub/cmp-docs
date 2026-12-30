@@ -1,0 +1,25 @@
+CCB材料-7.1-Arrow和Ktor.md
+  s_7af4b08a27f90b::t_a97a8c0278e64f 1-456
+haze组件2.4统一渲染点击按钮闪退-CCB材料.md
+  s_7af4b08a27f90b::t_a97a8c0278e64f 1-145
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "5.30.16",
+  "base_commit_sha": "3d65d6649c2e10b7e6f21d6b8b0cd08afb6b654b",
+  "prompts": {},
+  "sessions": {
+    "s_7af4b08a27f90b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c481-6860-7da0-b41e-113542c75f0a",
+        "model": "deepseek-v4-flash"
+      },
+      "human_author": "jinshuo <jinshuo2@h-partners.com>",
+      "custom_attributes": {
+        "stats_models": {"deepseek-v4-flash":{"additions":601}},
+        "stats_total_additions": 601
+      }
+    }
+  }
+}
