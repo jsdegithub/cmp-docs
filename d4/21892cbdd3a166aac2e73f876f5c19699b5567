@@ -1,0 +1,24 @@
+CCB材料-7.1-Arrow、Ktor和haze-简化版.md
+  s_7af4b08a27f90b::t_673f627a3e0c8d 3-239
+  s_7af4b08a27f90b::t_329b6a46c56c9d 1-2
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "5.30.16",
+  "base_commit_sha": "d421892cbdd3a166aac2e73f876f5c19699b5567",
+  "prompts": {},
+  "sessions": {
+    "s_7af4b08a27f90b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c481-6860-7da0-b41e-113542c75f0a",
+        "model": "deepseek-v4-flash"
+      },
+      "human_author": "jinshuo <jinshuo2@h-partners.com>",
+      "custom_attributes": {
+        "stats_models": {"deepseek-v4-flash":{"additions":239}},
+        "stats_total_additions": 239
+      }
+    }
+  }
+}
